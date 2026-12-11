@@ -16,6 +16,8 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169e1?logo=postgresql&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-595-brightgreen)
 
+**[Conheça o PROBE no site](https://probe.juniormartins.dev)** · [Relatório de exemplo (PDF)](docs/exemplo/relatorio.pdf) · [Decisões de projeto](docs/adr/)
+
 <img src="docs/assets/relatorio.png" alt="Relatório da Decisão de um Processo finalizado, com o resumo, a Escolha, os descartes e o plano de execução" width="820">
 
 </div>
