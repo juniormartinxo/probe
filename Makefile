@@ -57,9 +57,13 @@ node_modules/.modules.yaml: package.json pnpm-lock.yaml pnpm-workspace.yaml $(wi
 
 install: node_modules/.modules.yaml
 
+# As migrations vêm antes do backend: num banco novo ele não sobe sem as tabelas, e a espera pelo
+# healthcheck falharia antes de migrar.
 up:
-	$(COMPOSE) up --detach --build --wait
+	$(COMPOSE) build backend
+	$(COMPOSE) up --detach --wait db
 	$(MAKE) migrate
+	$(COMPOSE) up --detach --wait
 
 down:
 	$(COMPOSE) down
