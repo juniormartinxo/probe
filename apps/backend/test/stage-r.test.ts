@@ -187,13 +187,31 @@ describe("Explicit absence of a deadline or of integrations", () => {
     ]);
   });
 
-  it("is also how no system or API involved is recorded", async () => {
+  it("is also how a solution that depends on no one and nothing else is recorded", async () => {
     const { id } = await api.processInStageR();
 
     const response = await recordAbsence(id, "systems_and_apis");
 
     expect(response.statusCode).toBe(201);
-    expect(response.json().stagePoint).toMatchObject({ status: "absent", absence: "Nenhum sistema ou API envolvido." });
+    expect(response.json().stagePoint).toMatchObject({
+      name: "Pessoas, recursos e sistemas envolvidos",
+      status: "absent",
+      absence: "Não depende de outras pessoas, recursos ou sistemas.",
+    });
+  });
+
+  it("keeps the wording of the list the Process was created with", async () => {
+    const { id } = await api.processInStageR();
+    await testApp.db.updateTable("processes").set({ stagePointsVersion: 1 }).where("id", "=", id).execute();
+
+    const response = await recordAbsence(id, "systems_and_apis");
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().stagePoint).toMatchObject({
+      name: "Sistemas e APIs envolvidos",
+      status: "absent",
+      absence: "Nenhum sistema ou API envolvido.",
+    });
   });
 
   it("is refused for a Point that has nothing to be absent", async () => {

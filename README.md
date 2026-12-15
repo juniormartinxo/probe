@@ -16,7 +16,7 @@ Nada vale sem a sua confirmação. No fim, um relatório congelado registra o qu
 ![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)
 ![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169e1?logo=postgresql&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-622-brightgreen)
+![Testes](https://img.shields.io/badge/testes-625-brightgreen)
 
 **[Conheça o PROBE no site](https://probe.juniormartins.dev)** · [Relatório de exemplo (PDF)](docs/exemplo/relatorio.pdf)
 
@@ -52,7 +52,7 @@ Esta aplicação transforma o framework em um fluxo guiado em que:
 | Etapa | O que precisa ficar claro | Como a etapa fecha |
 | --- | --- | --- |
 | **P**roblema | Problema real versus sintoma; consequência de não resolver; motivo da urgência. | Enunciado confirmado e os três pontos cobertos por respostas ou declarados inaplicáveis com justificativa. |
-| **R**estrições | Prazo; sistemas e APIs envolvidos; o que é inegociável e o que é só desejável. | Restrições e Preferências registradas como itens próprios; prazo e sistemas admitem "não há". |
+| **R**estrições | Prazo; pessoas, recursos e sistemas envolvidos; o que é inegociável e o que é só desejável. | Restrições e Preferências registradas como itens próprios; nos dois primeiros pontos, também vale registrar que não há. |
 | **O**pções | Eliminar o problema; a solução mais simples, mesmo manual; a alternativa 80/20; a reversibilidade. | Pelo menos uma Opção viável: cada Opção é avaliada contra cada Restrição. |
 | **B**alanceamento | Ganhos e perdas; escala; manutenção; a Escolha com o motivo de cada descarte. | Matriz qualitativa (texto, sem nota nem peso) e uma Escolha que se sustenta. |
 | **E**xecução | Primeiro passo concreto; como reconhecer sucesso; plano B. | Os três elementos escritos e compatíveis com a Escolha. |
@@ -216,7 +216,7 @@ Na mesma página, marque quem faz as próximas Avaliações. O Jev é o ativo at
 make test
 ```
 
-São 622 testes: 546 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 76 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e os avaliadores são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
+São 625 testes: 549 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 76 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e os avaliadores são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
 
 ## Como foi construído
 
