@@ -10,20 +10,24 @@ const escapeLine = (line: string): string =>
     .replace(/^[>+=-]/, "\\$&")
     .replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2");
 
+// Para o CommonMark, um `\r` sozinho também encerra a linha, como `\n` e `\r\n`.
+const lineBreak = /\r\n?|\n/;
+const lineBreaks = new RegExp(lineBreak, "g");
+
 // As linhas de um parágrafo ou item, unidas por quebras forçadas (`\` no fim da linha), com o recuo
 // que as mantém no item. Uma linha em branco vira uma linha só com a quebra: não encerra o parágrafo
 // nem a ênfase de uma nota.
-const textOf = (text: string, indent = ""): string => text.trim().split(/\r?\n/).map(escapeLine).join(`\\\n${indent}`);
+const textOf = (text: string, indent = ""): string => text.trim().split(lineBreak).map(escapeLine).join(`\\\n${indent}`);
 
 // Numa célula de tabela, uma quebra de linha encerraria a linha da tabela.
-const cell = (text: string): string => escapeInline(text).replace(/\r?\n/g, "<br>");
+const cell = (text: string): string => escapeInline(text).replace(lineBreaks, "<br>");
 
 // `afterList`: o nó anterior também é uma lista. Duas listas seguidas com o mesmo marcador seriam lidas
 // como uma só; a segunda troca de marcador.
 function nodeOf(node: DocumentNode, afterList: boolean): string {
   switch (node.kind) {
     case "heading":
-      return `${"#".repeat(node.level)} ${escapeInline(node.text).replace(/\n/g, " ")}`;
+      return `${"#".repeat(node.level)} ${escapeInline(node.text).replace(lineBreaks, " ")}`;
     case "paragraph": {
       const text = textOf(node.text);
       const body = node.note ? `*${text}*` : text;

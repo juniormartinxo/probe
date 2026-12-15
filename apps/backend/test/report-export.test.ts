@@ -1,6 +1,7 @@
 import { marked } from "marked";
 import { extractText, getDocumentProxy } from "unpdf";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ReportDocument } from "../src/modules/reports/report-document.ts";
 import { reportMarkdown } from "../src/modules/reports/report-markdown.ts";
 import { FakeAssessor } from "./support/fake-assessor.ts";
 import { FakeAssistant, completed, defaultBlock } from "./support/fake-assistant.ts";
@@ -142,6 +143,43 @@ describe("The Markdown export", () => {
     );
 
     expect(html.trim()).toBe("<p><em>Primeira<br><br>segunda</em></p>");
+  });
+
+  // Para o CommonMark, um `\r` sozinho encerra a linha, como `\n` e `\r\n`.
+  describe.each([
+    ["a lone carriage return", "\r"],
+    ["a carriage return and a line feed", "\r\n"],
+    ["a line feed", "\n"],
+  ])("with %s as the line break in the text of the Process", (_name, lineBreak) => {
+    const htmlOf = (nodes: ReportDocument["nodes"]) =>
+      rendered(reportMarkdown({ title: "Relatório da Decisão", finalizedAt: "2026-10-12T12:00:00.000Z", nodes })).trim();
+    const lines = (...parts: string[]) => parts.join(lineBreak);
+
+    it("keeps a paragraph in one paragraph, with no list or code block", () => {
+      const html = htmlOf([{ kind: "paragraph", text: lines("linha um", "- item", "    codigo") }]);
+
+      expect(html).toBe("<p>linha um<br>- item<br>codigo</p>");
+    });
+
+    it("keeps a list item in one item, with no other item or list", () => {
+      const html = htmlOf([{ kind: "list", items: [[lines("um", "- dois"), "tres"]] }]);
+
+      expect(html.replace(/\n/g, "")).toBe("<ul><li>um<br>- dois<br>tres</li></ul>");
+    });
+
+    it("keeps a table cell in its row", () => {
+      const html = htmlOf([{ kind: "table", header: ["A", "B"], rows: [[lines("x", "y"), "z"]] }]);
+
+      expect(html).toContain("<td>x<br>y</td>");
+      expect(html.match(/<tr>/g)).toHaveLength(2);
+      expect(html.match(/<td>/g)).toHaveLength(2);
+    });
+
+    it("keeps a heading in one heading, with no quote", () => {
+      const html = htmlOf([{ kind: "heading", level: 2, text: lines("Titulo", "> cita") }]);
+
+      expect(html).toBe("<h2>Titulo &gt; cita</h2>");
+    });
   });
 });
 
