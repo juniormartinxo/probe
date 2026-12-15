@@ -21,7 +21,7 @@ O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev 
 
 ## Operating Context
 
-- Roda localmente: React + Vite no navegador, backend e PostgreSQL no Docker, executor no host que chama as CLIs de IA pelo Cloak.
+- Roda localmente: React + Vite no navegador, backend e PostgreSQL no Docker, executor no host que chama as CLIs de IA, com a conta autenticada em cada uma.
 - Chamadas à IA levam de segundos a minutos; a tela é recarregada enquanto uma tentativa está em andamento.
 - O resultado sai em Markdown e PDF.
 

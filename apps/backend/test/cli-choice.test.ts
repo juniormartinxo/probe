@@ -19,9 +19,6 @@ afterEach(async () => {
 
 const api = processApi(() => testApp);
 
-const directoryProfile = { source: "directory" } as const;
-const pessoal = { source: "explicit", name: "pessoal" } as const;
-
 // Um modelo para cada CLI: assim a CLI de cada tentativa sai do modelo que ela registrou.
 const models = { claude: "opus", codex: "gpt-6-astra", grok: "grok-4.7", agy: "gemini-3.6-flash-low" };
 
@@ -29,7 +26,7 @@ function saveSettings(payload: Record<string, unknown>) {
   return api.inject({
     method: "PUT",
     url: "/api/settings",
-    payload: { cli: "claude", models, cloakProfile: directoryProfile, ...payload },
+    payload: { cli: "claude", models, ...payload },
   });
 }
 
@@ -75,18 +72,17 @@ describe("CLI settings", () => {
       settings: {
         cli: "claude",
         models: { claude: TEST_MODEL, codex: null, grok: null, agy: null },
-        cloakProfile: directoryProfile,
       },
     });
   });
 
-  it("keep the chosen CLI, a model for each CLI and the Cloak profile", async () => {
-    const response = await saveSettings({ cli: "grok", cloakProfile: pessoal });
+  it("keep the chosen CLI and a model for each CLI", async () => {
+    const response = await saveSettings({ cli: "grok" });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ settings: { cli: "grok", models, cloakProfile: pessoal } });
+    expect(response.json()).toEqual({ settings: { cli: "grok", models } });
     expect((await api.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({
-      settings: { cli: "grok", models, cloakProfile: pessoal },
+      settings: { cli: "grok", models },
     });
   });
 
@@ -116,19 +112,19 @@ describe("CLI settings", () => {
 
 describe("each CLI", () => {
   it.each(["claude", "codex", "grok", "agy"] as const)(
-    "%s is used, with its model and the Cloak profile, in new requests; earlier ones keep their record",
+    "%s is used, with its model, in new requests; earlier ones keep their record",
     async (cli) => {
       const earlier = await api.createProcess();
       await refine(earlier);
 
-      await choose(cli, { cloakProfile: pessoal });
+      await choose(cli);
       const later = await api.createProcess();
       const attempts = await refine(later);
 
-      expect(attempts).toMatchObject([{ cli, model: models[cli], cloakProfile: pessoal, status: "completed" }]);
-      expect(assistant.refinement.attempts.at(-1)!.context).toMatchObject({ cli, model: models[cli], cloakProfile: pessoal });
+      expect(attempts).toMatchObject([{ cli, model: models[cli], status: "completed" }]);
+      expect(assistant.refinement.attempts.at(-1)!.context).toMatchObject({ cli, model: models[cli] });
       expect((await api.getProcess(earlier)).refinement.attempts).toMatchObject([
-        { cli: "claude", model: TEST_MODEL, cloakProfile: directoryProfile },
+        { cli: "claude", model: TEST_MODEL },
       ]);
     },
   );
@@ -175,7 +171,7 @@ describe("after a failure", () => {
   });
 
   it("the user can choose another CLI for the new attempt of the same request", async () => {
-    await choose("codex", { cloakProfile: pessoal });
+    await choose("codex");
     assistant.refinement.willRespond(failure);
     const id = await api.createProcess();
     await refine(id);
@@ -186,8 +182,8 @@ describe("after a failure", () => {
     const { refinement } = response.json();
     const attempts = await settledRefinement(id);
     expect(attempts).toMatchObject([
-      { number: 1, cli: "codex", model: models.codex, cloakProfile: pessoal, status: "failed" },
-      { number: 2, cli: "grok", model: models.grok, cloakProfile: pessoal, status: "completed" },
+      { number: 1, cli: "codex", model: models.codex, status: "failed" },
+      { number: 2, cli: "grok", model: models.grok, status: "completed" },
     ]);
     // A nova tentativa pertence à solicitação original, e a configuração continua como estava.
     expect((await api.getProcess(id)).refinement.id).toBe(refinement.id);

@@ -105,12 +105,11 @@ flowchart LR
     API --> PG[("PostgreSQL 18")]
     API -- "HTTPS" --> Jev["Jev<br/>julgamento estruturado"]
     API -- "HTTP + credencial" --> Executor["Executor<br/>Fastify, no host"]
-    Executor --> Cloak["Cloak<br/>perfil por diretório"]
-    Cloak --> CLIs["claude · codex · grok · agy"]
+    Executor --> CLIs["claude · codex · grok · agy"]
 ```
 
-- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 19 migrations. A IA e o Jev entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
-- **Executor** (`apps/executor`): adaptador que chama as CLIs de IA da máquina do usuário pelo [Cloak](https://github.com/juniormartinxo/cloak), com as contas e assinaturas que ele já tem, sem chave de API no backend. Aceita só operações de geração predefinidas, exige uma credencial técnica, não interpola nada em shell, roda cada chamada num diretório vazio e desliga as ferramentas, os MCPs e as personalizações das CLIs.
+- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 20 migrations. A IA e o Jev entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
+- **Executor** (`apps/executor`): adaptador que chama as CLIs de IA da máquina do usuário, com as contas e assinaturas que ele já tem, sem chave de API: as que estiverem no ambiente não chegam às CLIs. Aceita só operações de geração predefinidas, exige uma credencial técnica, não interpola nada em shell, roda cada chamada num diretório vazio e desliga as ferramentas, os MCPs e as personalizações das CLIs.
 - **Frontend** (`apps/frontend`): React 19, Tailwind 4 e componentes no estilo shadcn/ui. Fala só com `/api` no próprio Vite, então funciona em qualquer porta que ele encontrar.
 - **Relatórios**: tela, Markdown e PDF saem do mesmo conteúdo estruturado e congelado, sem nova chamada à IA.
 
@@ -118,7 +117,7 @@ Falhas de CLI ou do Jev nunca perdem progresso: cada Solicitação à IA guarda 
 
 ## Rodando localmente
 
-Requisitos: Node.js 24, pnpm (a versão vem do `packageManager`), Docker com Compose e, para chamar a IA, o [Cloak](https://github.com/juniormartinxo/cloak) com pelo menos uma CLI autenticada (Claude Code, Codex, Grok ou Gemini pelo `agy`).
+Requisitos: Node.js 24, pnpm (a versão vem do `packageManager`), Docker com Compose e, para chamar a IA, pelo menos uma CLI instalada e autenticada (Claude Code, Codex, Grok ou Gemini pelo `agy`).
 
 ```sh
 cp .env.example .env.local
@@ -136,7 +135,7 @@ make dev
 make test
 ```
 
-São 595 testes: 529 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 66 no executor, com CLIs e Cloak falsos. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e o Jev são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
+São 569 testes: 512 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 57 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e o Jev são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
 
 ## Como foi construído
 
@@ -149,7 +148,7 @@ O trabalho foi feito com agentes de IA (Claude Code e Codex) num fluxo com papé
 ```text
 apps/
   backend/     API Fastify, domínio do PROBE, migrations e testes de integração
-  executor/    ponte autenticada entre o backend e as CLIs de IA, via Cloak
+  executor/    ponte autenticada entre o backend e as CLIs de IA
   frontend/    React + Vite
 docs/
   adr/         decisões de arquitetura e de domínio

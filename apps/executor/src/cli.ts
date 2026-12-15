@@ -4,49 +4,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Cli } from "./generation-request.ts";
 import { providers } from "./providers/index.ts";
-import type { CliExit, GenerationOutcome } from "./providers/provider.ts";
+import type { CliExit, GenerationOutcome, Provider } from "./providers/provider.ts";
 
 export interface CliRun {
   cli: Cli;
   model: string;
-  // Perfil do Cloak; null deixa o Cloak resolver o perfil a partir de `cwd`.
-  cloakProfile: string | null;
   prompt: string;
   env: NodeJS.ProcessEnv;
   cwd: string;
   timeoutMs: number;
   signal: AbortSignal;
-}
-
-// A CLI roda pelo Cloak (`cloak exec`), que lhe dá a configuração e as credenciais do perfil. Os
-// argumentos depois do nome da CLI são os do provedor.
-function cloakExecArgs(cli: Cli, cloakProfile: string | null, cliArgs: string[]): string[] {
-  return ["exec", ...(cloakProfile === null ? [] : ["--profile", cloakProfile]), cli, ...cliArgs];
-}
-
-const withoutColors = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
-
-// Os erros do próprio Cloak saem no formato do color-eyre: "Error:" e a cadeia numerada de causas.
-const isCloakReport = (stderr: string) => /^Error:\s*\n\s*0: /.test(withoutColors(stderr));
-
-// Só as mensagens de erro do Cloak, sem cor, sem o local no código-fonte nem o aviso de backtrace.
-function cloakErrors(stderr: string): string {
-  const plain = withoutColors(stderr);
-  const errors = [...plain.matchAll(/^\s*\d+: (.+)$/gm)].map(([, message]) => message!.trim());
-  return errors.length > 0 ? errors.join("\n") : plain.trim();
-}
-
-// O Cloak falhou antes de chamar a CLI (ela não escreveu nada); se foi por não achá-la ou por ela
-// não estar registrada na configuração dele, a CLI não está disponível.
-function cloakFailure(exit: CliExit): GenerationOutcome | undefined {
-  if (exit.exitCode === 0 || exit.stdout.trim() !== "" || !isCloakReport(exit.stderr)) return undefined;
-  const message = cloakErrors(exit.stderr);
-  const unavailable = /'[^']+' not found in PATH|CLI '[^']+' not configured/.test(message);
-  return {
-    status: "failed",
-    error: { reason: unavailable ? "cli_unavailable" : "cloak_error", exitCode: exit.exitCode, message },
-    usage: null,
-  };
 }
 
 // Tempo que a CLI tem para sair depois do SIGTERM antes de receber SIGKILL.
@@ -98,55 +65,22 @@ function runProcess(
   });
 }
 
-const cloakUnavailable: GenerationOutcome = {
+// A CLI não chegou a rodar.
+const notStarted = (reason: "cli_unavailable" | "cli_error", message: string): GenerationOutcome => ({
   status: "failed",
-  error: { reason: "cloak_unavailable", exitCode: null, message: "cloak não foi encontrado no PATH do executor." },
-  usage: null,
-};
-
-const cloakFailed = (message: string, exitCode: number | null = null): GenerationOutcome => ({
-  status: "failed",
-  error: { reason: "cloak_error", exitCode, message },
+  error: { reason, exitCode: null, message },
   usage: null,
 });
 
-export async function runCli({
-  cli,
-  model,
-  cloakProfile,
-  prompt,
-  env,
-  cwd,
-  timeoutMs,
-  signal,
-}: CliRun): Promise<GenerationOutcome> {
+// O ambiente da CLI, sem as chaves de API que ela usaria no lugar da conta com que está autenticada
+// no host: uma chave esquecida no ambiente nunca vira cobrança por uso da API.
+function cliEnvironment(env: NodeJS.ProcessEnv, { apiKeyVariables }: Provider, cwd: string): NodeJS.ProcessEnv {
+  const kept = Object.entries(env).filter(([name]) => !apiKeyVariables.includes(name));
+  return { ...Object.fromEntries(kept), PWD: cwd };
+}
+
+export async function runCli({ cli, model, prompt, env, cwd, timeoutMs, signal }: CliRun): Promise<GenerationOutcome> {
   const stop = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-  const stopped = (): GenerationOutcome => (signal.aborted ? { status: "canceled" } : { status: "timed_out", timeoutMs });
-  // O Cloak resolve o perfil do diretório pelo PWD quando ele aponta para o diretório atual.
-  const options = { env: { ...env, PWD: cwd }, cwd, stop };
-
-  // Um perfil explícito que não existe faria o `cloak exec` perguntar, pelo stdin (o prompt), se
-  // deve criá-lo. Por isso o perfil é conferido antes, sem nada no stdin.
-  if (cloakProfile !== null) {
-    const check = await runProcess("cloak", ["profile", "account", cloakProfile], { ...options, input: "" });
-    if (check.status === "stopped") return stopped();
-    if (check.status === "not_found") return cloakUnavailable;
-    if (check.status === "spawn_failed") return cloakFailed(check.message);
-    if (check.exitCode !== 0) {
-      const detail = cloakErrors(check.stderr);
-      if (!/does not exist/.test(detail)) return cloakFailed(detail, check.exitCode);
-      return {
-        status: "failed",
-        error: {
-          reason: "cloak_profile_not_found",
-          exitCode: check.exitCode,
-          message: `O perfil "${cloakProfile}" não foi encontrado no Cloak.\n${detail}`,
-        },
-        usage: null,
-      };
-    }
-  }
-
   const provider = providers[cli];
   // O prompt que vai por arquivo fica num diretório próprio, fora do diretório em que a CLI roda.
   const promptDir = provider.delivery.via === "file" ? await mkdtemp(path.join(tmpdir(), "probe-prompt-")) : undefined;
@@ -155,18 +89,18 @@ export async function runCli({
     const promptFile = promptDir ? path.join(promptDir, "prompt.txt") : null;
     if (promptFile) await writeFile(promptFile, prompt, { mode: 0o600 });
     const input = provider.delivery.via === "stdin" ? provider.delivery.content(prompt) : "";
-    run = await runProcess("cloak", cloakExecArgs(cli, cloakProfile, provider.args(model, promptFile)), { ...options, input });
+    run = await runProcess(cli, provider.args(model, promptFile), { env: cliEnvironment(env, provider, cwd), cwd, input, stop });
   } finally {
     if (promptDir) await rm(promptDir, { recursive: true, force: true });
   }
   switch (run.status) {
     case "stopped":
-      return stopped();
+      return signal.aborted ? { status: "canceled" } : { status: "timed_out", timeoutMs };
     case "not_found":
-      return cloakUnavailable;
+      return notStarted("cli_unavailable", `${cli} não foi encontrado no PATH do executor.`);
     case "spawn_failed":
-      return cloakFailed(run.message);
+      return notStarted("cli_error", run.message);
     case "exited":
-      return cloakFailure(run) ?? provider.outcome(run);
+      return provider.outcome(run);
   }
 }

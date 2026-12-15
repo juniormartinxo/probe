@@ -6,7 +6,6 @@ import {
   saveSettings,
   testConnection,
   type Cli,
-  type CloakProfile,
   type ConnectionTest,
   type Settings,
 } from "@/api";
@@ -18,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { attemptProblem, cliName, cloakProfileSummary, usageSummary } from "@/refinement";
+import { attemptProblem, cliName, usageSummary } from "@/refinement";
 
 // Sugestões de modelo por CLI; qualquer nome que a CLI aceite em --model também vale.
 const modelSuggestions: Record<Cli, string[]> = {
@@ -72,7 +71,6 @@ export function SettingsPage() {
           {saved !== undefined && (
             <>
               <CliCard saved={saved} onSaved={setSaved} />
-              <CloakProfileCard saved={saved} onSaved={setSaved} />
               <ConnectionCard saved={saved} />
             </>
           )}
@@ -82,13 +80,7 @@ export function SettingsPage() {
   );
 }
 
-// Cada cartão salva a configuração inteira: a sua parte como está no campo, a do outro como está salva.
-interface SettingsCardProps {
-  saved: Settings;
-  onSaved: (settings: Settings) => void;
-}
-
-function CliCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
+function CliCard({ saved: savedSettings, onSaved }: { saved: Settings; onSaved: (settings: Settings) => void }) {
   const [cli, setCli] = useState<Cli>(savedSettings.cli);
   const [models, setModels] = useState(() =>
     Object.fromEntries(clis.map((candidate) => [candidate, savedSettings.models[candidate] ?? ""])) as Record<Cli, string>,
@@ -109,7 +101,7 @@ function CliCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
     setError(undefined);
     setSaved(false);
     try {
-      onSaved(await saveSettings({ ...savedSettings, cli, models: requested }));
+      onSaved(await saveSettings({ cli, models: requested }));
       setSaved(true);
     } catch (caught) {
       // A escolha fica nos campos para corrigir ou tentar de novo.
@@ -131,7 +123,7 @@ function CliCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
           <CardDescription>
             A CLI marcada atende as próximas chamadas à IA, com o modelo escolhido para ela. Se uma tentativa falhar, você
             pode tentar de novo com outra CLI que tenha modelo; a troca nunca é automática. Cada tentativa já feita mantém
-            a CLI, o modelo e o perfil que usou.
+            a CLI e o modelo que usou.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -194,103 +186,6 @@ function CliCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
   );
 }
 
-function CloakProfileCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
-  const savedProfile = savedSettings.cloakProfile;
-  const [choice, setChoice] = useState<CloakProfile["source"]>(savedProfile.source);
-  const [name, setName] = useState(savedProfile.source === "explicit" ? savedProfile.name : "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const requested = choice === "directory" ? { source: "directory" as const } : { source: "explicit" as const, name: name.trim() };
-  const changed =
-    requested.source !== savedProfile.source ||
-    (requested.source === "explicit" && savedProfile.source === "explicit" && requested.name !== savedProfile.name);
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError(undefined);
-    setSaved(false);
-    try {
-      const settings = await saveSettings({ ...savedSettings, cloakProfile: requested });
-      onSaved(settings);
-      setSaved(true);
-    } catch (caught) {
-      // A escolha fica nos campos para corrigir ou tentar de novo.
-      setError(
-        caught instanceof ApiError && caught.code === "invalid_cloak_profile"
-          ? "Nome de perfil inválido. Use letras, dígitos, ponto, hífen ou sublinhado, sem espaços."
-          : "Não foi possível salvar. Sua escolha continua aqui; tente de novo.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Card>
-      <form onSubmit={handleSubmit} className="contents">
-        <CardHeader>
-          <CardTitle>Perfil do Cloak</CardTitle>
-          <CardDescription>
-            O executor chama a CLI pelo Cloak, com as contas e credenciais do perfil. Vale para as próximas chamadas à IA,
-            com qualquer CLI; cada tentativa já feita mantém o perfil que usou.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <RadioGroup
-            value={choice}
-            onValueChange={(value) => {
-              setChoice(value as CloakProfile["source"]);
-              setSaved(false);
-            }}
-          >
-            <div className="flex items-start gap-3">
-              <RadioGroupItem value="directory" id="cloak-profile-directory" className="mt-0.5" />
-              <Label htmlFor="cloak-profile-directory" className="flex flex-col items-start gap-1 font-normal">
-                Perfil do diretório
-                <span className="text-muted-foreground text-xs">
-                  O que o Cloak liga ao diretório de trabalho do executor (cloak use), ou o perfil padrão dele.
-                </span>
-              </Label>
-            </div>
-            <div className="flex items-center gap-3">
-              <RadioGroupItem value="explicit" id="cloak-profile-explicit" />
-              <Label htmlFor="cloak-profile-explicit" className="font-normal">
-                Outro perfil
-              </Label>
-            </div>
-          </RadioGroup>
-          {choice === "explicit" && (
-            <div className="flex flex-col gap-2 pl-8">
-              <Label htmlFor="cloak-profile-name">Nome do perfil</Label>
-              <Input
-                id="cloak-profile-name"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setSaved(false);
-                }}
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={error !== undefined}
-              />
-              <p className="text-muted-foreground text-xs">Como aparece em cloak profile list.</p>
-            </div>
-          )}
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          {saved && <p className="text-muted-foreground text-sm">Perfil salvo.</p>}
-        </CardContent>
-        <CardFooter className="justify-end">
-          <Button type="submit" disabled={saving || !changed || (choice === "explicit" && name.trim() === "")}>
-            {saving ? "Salvando…" : "Salvar"}
-          </Button>
-        </CardFooter>
-      </form>
-    </Card>
-  );
-}
-
 function ConnectionCard({ saved }: { saved: Settings }) {
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<ConnectionTest>();
@@ -314,9 +209,8 @@ function ConnectionCard({ saved }: { saved: Settings }) {
       <CardHeader>
         <CardTitle>Conexão</CardTitle>
         <CardDescription>
-          Pede uma resposta curta ao {cliName(saved.cli)}, pelo executor, com o modelo ({saved.models[saved.cli]}) e o
-          perfil do Cloak ({cloakProfileSummary(saved.cloakProfile)}) salvos. É uma chamada paga e só acontece quando
-          você clica.
+          Pede uma resposta curta ao {cliName(saved.cli)}, pelo executor, com o modelo salvo ({saved.models[saved.cli]}) e a
+          conta com que a CLI está autenticada no host. É uma chamada paga e só acontece quando você clica.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
@@ -334,7 +228,7 @@ function ConnectionCard({ saved }: { saved: Settings }) {
 }
 
 function ConnectionResult({ result }: { result: ConnectionTest }) {
-  const used = `${cliName(result.cli)} · ${result.model} · ${cloakProfileSummary(result.cloakProfile)} · ${usageSummary(result.usage)}`;
+  const used = `${cliName(result.cli)} · ${result.model} · ${usageSummary(result.usage)}`;
   if (result.status === "completed") {
     return (
       <Callout className="border-moss/40 bg-moss-soft gap-1">

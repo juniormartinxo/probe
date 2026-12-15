@@ -13,15 +13,7 @@ export interface Usage {
   costUsd: number | null;
 }
 
-// As falhas do Cloak vêm antes da CLI: ela nem chegou a rodar.
-export type FailureReason =
-  | "cloak_unavailable"
-  | "cloak_profile_not_found"
-  // Qualquer outro erro do próprio Cloak, como a configuração dele ilegível.
-  | "cloak_error"
-  | "cli_unavailable"
-  | "cli_error"
-  | "invalid_output";
+export type FailureReason = "cli_unavailable" | "cli_error" | "invalid_output";
 
 export type GenerationOutcome =
   | { status: "completed"; output: string; usage: Usage | null }
@@ -46,10 +38,11 @@ export interface CliExit {
 export type PromptDelivery = { via: "stdin"; content(prompt: string): string } | { via: "file" };
 
 export interface Provider {
-  // Argumentos depois de `cloak exec [--profile <perfil>] <cli>`. `promptFile` só existe quando o
-  // prompt vai por arquivo.
+  // Argumentos da CLI. `promptFile` só existe quando o prompt vai por arquivo.
   args(model: string, promptFile: string | null): string[];
   delivery: PromptDelivery;
+  // Variáveis de ambiente com que a CLI usaria uma chave de API no lugar da conta autenticada.
+  apiKeyVariables: string[];
   // Só uma saída que o provedor reconhece como resposta concluída vira conclusão.
   outcome(exit: CliExit): GenerationOutcome;
 }

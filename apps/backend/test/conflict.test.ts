@@ -592,7 +592,7 @@ describe("The resolution question", () => {
     const saved = await api.inject({
       method: "PUT",
       url: "/api/settings",
-      payload: { cli: "claude", models: { claude: "sonnet", codex: "gpt-6-astra", grok: null, agy: null }, cloakProfile: { source: "directory" } },
+      payload: { cli: "claude", models: { claude: "sonnet", codex: "gpt-6-astra", grok: null, agy: null } },
     });
     expect(saved.statusCode).toBe(200);
 

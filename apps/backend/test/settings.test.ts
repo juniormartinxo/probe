@@ -21,22 +21,17 @@ async function getSettings(app = testApp) {
   return response.json();
 }
 
-const directoryProfile = { source: "directory" } as const;
-
 // Só o modelo do claude escolhido; as outras CLIs sem modelo.
 const claudeModel = (model: unknown) => ({ claude: model, codex: null, grok: null, agy: null });
 
-const claudeSettings = (model: string, cloakProfile: unknown = directoryProfile) => ({
-  settings: { cli: "claude", models: claudeModel(model), cloakProfile },
-});
+const claudeSettings = (model: string) => ({ settings: { cli: "claude", models: claudeModel(model) } });
 
-// Sem CLI ou perfil do Cloak no pedido, salva o claude e o perfil do diretório: a escolha é sempre
-// explícita no corpo.
+// Sem CLI no pedido, salva o claude: a escolha é sempre explícita no corpo.
 function saveSettings({ claudeModel: model, ...payload }: Record<string, unknown>) {
   return testApp.app.inject({
     method: "PUT",
     url: "/api/settings",
-    payload: { cli: "claude", models: claudeModel(model), cloakProfile: directoryProfile, ...payload },
+    payload: { cli: "claude", models: claudeModel(model), ...payload },
   });
 }
 
@@ -70,7 +65,7 @@ async function refine(id: string, url = `/api/processes/${id}/problem-statement/
 }
 
 describe("settings", () => {
-  it("start with the backend's default model for the claude and the directory's Cloak profile", async () => {
+  it("start with the backend's default model for the claude", async () => {
     expect(await getSettings()).toEqual(claudeSettings(TEST_MODEL));
   });
 
@@ -108,49 +103,6 @@ describe("settings", () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ error: "invalid_model" });
     expect(await getSettings()).toEqual(claudeSettings("opus"));
-  });
-
-  it("keep a Cloak profile chosen explicitly, and go back to the directory's", async () => {
-    const explicit = await saveSettings({ claudeModel: "opus", cloakProfile: { source: "explicit", name: "pessoal" } });
-
-    expect(explicit.statusCode).toBe(200);
-    expect(await getSettings()).toEqual(claudeSettings("opus", { source: "explicit", name: "pessoal" }));
-
-    await saveSettings({ claudeModel: "opus", cloakProfile: directoryProfile });
-    expect(await getSettings()).toEqual(claudeSettings("opus"));
-  });
-
-  it.each([
-    ["missing", { cloakProfile: undefined }],
-    ["of an unknown source", { cloakProfile: { source: "host" } }],
-    ["explicit without a name", { cloakProfile: { source: "explicit" } }],
-    ["read as a CLI option", { cloakProfile: { source: "explicit", name: "--profile" } }],
-    ["with a path", { cloakProfile: { source: "explicit", name: "../pessoal" } }],
-    ["with spaces", { cloakProfile: { source: "explicit", name: "meu perfil" } }],
-  ])("refuse a Cloak profile %s and keep the previous settings", async (_case, payload) => {
-    await saveSettings({ claudeModel: "opus", cloakProfile: { source: "explicit", name: "pessoal" } });
-
-    const response = await saveSettings({ claudeModel: "haiku", ...payload });
-
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ error: "invalid_cloak_profile" });
-    expect(await getSettings()).toEqual(claudeSettings("opus", { source: "explicit", name: "pessoal" }));
-  });
-
-  it("send the chosen Cloak profile only in new requests; earlier ones keep the profile they used", async () => {
-    const earlier = await createProcess();
-    await refine(earlier);
-
-    await saveSettings({ claudeModel: TEST_MODEL, cloakProfile: { source: "explicit", name: "pessoal" } });
-    const later = await createProcess();
-    const attempts = await refine(later);
-
-    expect(attempts).toMatchObject([{ cloakProfile: { source: "explicit", name: "pessoal" }, status: "completed" }]);
-    expect(assistant.refinement.attempts.map((attempt) => attempt.context.cloakProfile)).toEqual([
-      directoryProfile,
-      { source: "explicit", name: "pessoal" },
-    ]);
-    expect((await getProcess(earlier)).refinement.attempts).toMatchObject([{ cloakProfile: directoryProfile }]);
   });
 
   it("send the chosen model to the AI only in new requests; earlier ones keep the CLI and model they used", async () => {
@@ -222,7 +174,6 @@ describe("connection test", () => {
       connectionTest: {
         cli: "claude",
         model: "haiku",
-        cloakProfile: directoryProfile,
         status: "completed",
         failureReason: null,
         message: null,
@@ -233,19 +184,10 @@ describe("connection test", () => {
     expect(assistant.connection.attempts[0]!.context.model).toBe("haiku");
   });
 
-  it("goes through the chosen Cloak profile", async () => {
-    await saveSettings({ claudeModel: TEST_MODEL, cloakProfile: { source: "explicit", name: "pessoal" } });
-
-    const response = await testConnection();
-
-    expect(response.json().connectionTest).toMatchObject({ cloakProfile: { source: "explicit", name: "pessoal" } });
-    expect(assistant.connection.attempts[0]!.context.cloakProfile).toEqual({ source: "explicit", name: "pessoal" });
-  });
-
   it("reports why the connection failed", async () => {
     assistant.connection.willRespond({
       status: "failed",
-      reason: "cloak_unauthenticated",
+      reason: "cli_unauthenticated",
       message: "Not logged in · Please run /login",
       usage: null,
     });
@@ -257,9 +199,8 @@ describe("connection test", () => {
       connectionTest: {
         cli: "claude",
         model: TEST_MODEL,
-        cloakProfile: directoryProfile,
         status: "failed",
-        failureReason: "cloak_unauthenticated",
+        failureReason: "cli_unauthenticated",
         message: "Not logged in · Please run /login",
         usage: null,
       },
