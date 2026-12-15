@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
 import {
   ApiError,
   clis,
@@ -11,11 +10,14 @@ import {
   type ConnectionTest,
   type Settings,
 } from "@/api";
+import { TopBar } from "@/components/app-shell";
+import { AiWorking, Callout } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
 import { attemptProblem, cliName, cloakProfileSummary, usageSummary } from "@/refinement";
 
 // Sugestões de modelo por CLI; qualquer nome que a CLI aceite em --model também vale.
@@ -44,24 +46,38 @@ export function SettingsPage() {
 
   return (
     <>
-      <Link to="/" className="text-muted-foreground hover:text-foreground text-sm">
-        ← Processos
-      </Link>
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">Configuração</h1>
-        <p className="text-muted-foreground text-sm">
-          A credencial do executor e a chave do Jev ficam no ambiente do backend e não aparecem aqui.
-        </p>
-      </header>
-      {loadError && <p className="text-destructive text-sm">{loadError}</p>}
-      {!loadError && saved === undefined && <p className="text-muted-foreground text-sm">Carregando…</p>}
-      {saved !== undefined && (
-        <>
-          <CliCard saved={saved} onSaved={setSaved} />
-          <CloakProfileCard saved={saved} onSaved={setSaved} />
-          <ConnectionCard saved={saved} />
-        </>
-      )}
+      <TopBar here="Configuração" />
+      <main className="bg-grid-paper min-h-[calc(100svh-4rem)]">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
+          <header className="flex flex-col gap-2 pb-2">
+            <h1 className="text-4xl leading-none font-extrabold">Configuração</h1>
+            <p className="text-muted-foreground">
+              A credencial do executor e a chave do Jev ficam no ambiente do backend e não aparecem aqui.
+            </p>
+          </header>
+          {loadError && (
+            <p role="alert" className="text-destructive">
+              {loadError}
+            </p>
+          )}
+          {!loadError && saved === undefined && (
+            <>
+              <p role="status" className="sr-only">
+                Carregando…
+              </p>
+              <Skeleton className="h-96" />
+              <Skeleton className="h-56" />
+            </>
+          )}
+          {saved !== undefined && (
+            <>
+              <CliCard saved={saved} onSaved={setSaved} />
+              <CloakProfileCard saved={saved} onSaved={setSaved} />
+              <ConnectionCard saved={saved} />
+            </>
+          )}
+        </div>
+      </main>
     </>
   );
 }
@@ -125,17 +141,17 @@ function CliCard({ saved: savedSettings, onSaved }: SettingsCardProps) {
               setCli(value as Cli);
               setSaved(false);
             }}
-            className="gap-4"
+            className="gap-0 divide-y border-y"
           >
             {clis.map((candidate) => (
-              <div key={candidate} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value={candidate} id={`cli-${candidate}`} />
-                  <Label htmlFor={`cli-${candidate}`} className="font-normal">
+              <div key={candidate} className="grid gap-x-6 gap-y-3 py-5 sm:grid-cols-[11rem_1fr]">
+                <div className="flex items-start gap-3 sm:pt-7">
+                  <RadioGroupItem value={candidate} id={`cli-${candidate}`} className="mt-0.5" />
+                  <Label htmlFor={`cli-${candidate}`} className="text-base">
                     {cliName(candidate)}
                   </Label>
                 </div>
-                <div className="flex flex-col gap-1 pl-6">
+                <div className="flex flex-col gap-1.5 max-sm:pl-8">
                   <Label htmlFor={`model-${candidate}`} className="text-muted-foreground text-xs font-normal">
                     Modelo
                   </Label>
@@ -229,7 +245,7 @@ function CloakProfileCard({ saved: savedSettings, onSaved }: SettingsCardProps) 
               setSaved(false);
             }}
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-3">
               <RadioGroupItem value="directory" id="cloak-profile-directory" className="mt-0.5" />
               <Label htmlFor="cloak-profile-directory" className="flex flex-col items-start gap-1 font-normal">
                 Perfil do diretório
@@ -238,7 +254,7 @@ function CloakProfileCard({ saved: savedSettings, onSaved }: SettingsCardProps) 
                 </span>
               </Label>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <RadioGroupItem value="explicit" id="cloak-profile-explicit" />
               <Label htmlFor="cloak-profile-explicit" className="font-normal">
                 Outro perfil
@@ -246,7 +262,7 @@ function CloakProfileCard({ saved: savedSettings, onSaved }: SettingsCardProps) 
             </div>
           </RadioGroup>
           {choice === "explicit" && (
-            <div className="flex flex-col gap-2 pl-6">
+            <div className="flex flex-col gap-2 pl-8">
               <Label htmlFor="cloak-profile-name">Nome do perfil</Label>
               <Input
                 id="cloak-profile-name"
@@ -304,7 +320,7 @@ function ConnectionCard({ saved }: { saved: Settings }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {testing && <p className="text-muted-foreground text-sm">Testando a conexão…</p>}
+        {testing && <AiWorking>Testando a conexão…</AiWorking>}
         {result && <ConnectionResult result={result} />}
         {error && <p className="text-destructive text-sm">{error}</p>}
       </CardContent>
@@ -321,17 +337,17 @@ function ConnectionResult({ result }: { result: ConnectionTest }) {
   const used = `${cliName(result.cli)} · ${result.model} · ${cloakProfileSummary(result.cloakProfile)} · ${usageSummary(result.usage)}`;
   if (result.status === "completed") {
     return (
-      <div className="flex flex-col gap-1 rounded-lg border p-4">
-        <p className="text-sm">A conexão está funcionando.</p>
-        <p className="text-muted-foreground text-xs">{used}</p>
-      </div>
+      <Callout className="border-moss/40 bg-moss-soft gap-1">
+        <p className="font-semibold">A conexão está funcionando.</p>
+        <p className="text-xs">{used}</p>
+      </Callout>
     );
   }
   return (
-    <div className="flex flex-col gap-1 rounded-lg border p-4">
-      <p className="text-sm">{attemptProblem(result)}</p>
-      {result.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{result.message}</p>}
-      <p className="text-muted-foreground text-xs">{used}</p>
-    </div>
+    <Callout tone="danger" className="gap-1">
+      <p className="font-semibold">{attemptProblem(result)}</p>
+      {result.message && <p className="text-xs whitespace-pre-wrap">{result.message}</p>}
+      <p className="text-xs">{used}</p>
+    </Callout>
   );
 }

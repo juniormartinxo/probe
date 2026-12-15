@@ -1,13 +1,23 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/sofia-sans/wght.css";
+@import "@fontsource-variable/sofia-sans-semi-condensed/wght.css";
 
+/* O app só tem o tema claro; a variante existe para os componentes do shadcn não seguirem o sistema. */
 @custom-variant dark (&:is(.dark *));
 
+/* Identidade do PROBE, a mesma do site de apresentação: papel milimetrado, tinta e cobalto. As três
+   vozes têm forma própria: a IA é tracejada em cobalto, o Jev é a barra de distribuição e o que o
+   usuário confirmou é tinta cheia. */
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: "Sofia Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sofia Sans Semi Condensed Variable", "Sofia Sans Variable", ui-sans-serif, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 1px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -26,56 +36,198 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-paper: var(--background);
+  --color-ink: var(--ink);
+  --color-ink-line: var(--ink-line);
+  --color-ink-muted: var(--ink-muted);
+  --color-cobalt: var(--primary);
+  --color-cobalt-deep: var(--cobalt-deep);
+  --color-cobalt-soft: var(--cobalt-soft);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-signal-line: var(--signal-line);
+  --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-soft: var(--amber-soft);
+  --color-moss: var(--moss);
+  --color-moss-ink: var(--moss-ink);
+  --color-moss-soft: var(--moss-soft);
+}
+
+@theme {
+  /* A Sofia Sans desenha miúdo: os corpos pequenos sobem um pouco em relação ao padrão do Tailwind. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-}
+  --radius: 0.5rem;
+  --background: #f4f2ec;
+  --foreground: #15171c;
+  --card: #fbfaf7;
+  --card-foreground: #15171c;
+  --popover: #fbfaf7;
+  --popover-foreground: #15171c;
+  --primary: #2747d1;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe8df;
+  --secondary-foreground: #2a2d35;
+  --muted: #ebe8df;
+  --muted-foreground: #565a64;
+  --accent: #e4e8fb;
+  --accent-foreground: #1b35a6;
+  --destructive: #b42d19;
+  --border: #dad6cb;
+  --input: #918d80;
+  --ring: #2747d1;
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ink: #15171c;
+  --ink-line: #363943;
+  --ink-muted: #b4b5b3;
+  --cobalt-deep: #1b35a6;
+  --cobalt-soft: #eef0fb;
+  --signal: #d23c26;
+  --signal-soft: #faece8;
+  --signal-line: #e3a79c;
+  --amber: #c97a12;
+  --amber-ink: #7c4a06;
+  --amber-soft: #f6ead3;
+  --moss: #3f7a4f;
+  --moss-ink: #24573a;
+  --moss-soft: #dcebdf;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scrollbar-color: var(--input) transparent;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    caret-color: var(--primary);
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  a,
+  button {
+    text-underline-offset: 3px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Os detalhes recolhidos usam o mesmo sinal em todo o app. */
+  summary {
+    @apply focus-visible:ring-ring/50 w-fit cursor-pointer rounded-sm outline-none select-none focus-visible:ring-[3px];
+    list-style: none;
+  }
+  summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 0.45em;
+    margin: 0 0.6em 0.12em 0.15em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  details[open] > summary::before {
+    transform: translateY(-0.12em) rotate(45deg);
+  }
+}
+
+@utility bg-grid-paper {
+  background-image:
+    linear-gradient(to right, rgb(21 23 28 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(21 23 28 / 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* O tracejado da IA anda enquanto ela trabalha. */
+@utility ai-working {
+  background-image:
+    repeating-linear-gradient(90deg, var(--primary) 0 8px, transparent 8px 14px),
+    repeating-linear-gradient(90deg, var(--primary) 0 8px, transparent 8px 14px),
+    repeating-linear-gradient(0deg, var(--primary) 0 8px, transparent 8px 14px),
+    repeating-linear-gradient(0deg, var(--primary) 0 8px, transparent 8px 14px);
+  background-size:
+    calc(100% + 14px) 1.5px,
+    calc(100% + 14px) 1.5px,
+    1.5px calc(100% + 14px),
+    1.5px calc(100% + 14px);
+  background-position:
+    -14px 0,
+    0 100%,
+    0 0,
+    100% -14px;
+  background-repeat: no-repeat;
+  animation: ai-march 700ms linear infinite;
+}
+
+@keyframes ai-march {
+  to {
+    background-position:
+      0 0,
+      -14px 100%,
+      0 -14px,
+      100% 0;
+  }
+}
+
+/* Trocar de Etapa abre uma coluna e fecha a outra; o resto da tela não se move. */
+::view-transition-group(*) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 180ms;
+  width: auto;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

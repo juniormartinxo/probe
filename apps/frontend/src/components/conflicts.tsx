@@ -20,11 +20,12 @@ import { AttemptList } from "@/components/attempt-list";
 import { ConstraintRevisionForm } from "@/components/constraints-and-preferences";
 import { NewAttempt } from "@/components/new-attempt";
 import { FailedJudgment, JudgmentLine } from "@/components/reassessments";
+import { AiWorking, Callout, StepSection } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { anchors } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
 
 const conflictText: Record<AssessmentChoice, string> = {
@@ -72,36 +73,44 @@ export function Conflicts({ process, onChange }: { process: ProcessDetail; onCha
   const pendencies = process.pendencies.filter((pendency) => pendency.reason === "conflict" && pendency.resolvedAt === null);
   if (checks.length === 0 && pendencies.length === 0) return null;
   return (
-    <div className="border-destructive/40 flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      <div>
-        <p className="text-xs font-medium">Respostas em conflito</p>
-        <p className="text-muted-foreground text-xs">
-          O Jev avalia se respostas confirmadas podem valer ao mesmo tempo; quem decide é você. Enquanto houver conflito, a
-          Confirmação da Etapa espera; você pode seguir respondendo as outras Perguntas.
-        </p>
-      </div>
+    <StepSection
+      id={anchors.conflicts}
+      attention
+      title="Respostas em conflito"
+      description="O Jev avalia se respostas confirmadas podem valer ao mesmo tempo; quem decide é você. Enquanto houver conflito, a Confirmação da Etapa espera; você pode seguir respondendo as outras Perguntas."
+    >
       {checks.map((check) => (
         <UndecidedCheck key={check.id} processId={process.id} check={check} onChange={onChange} />
       ))}
       {pendencies.map((pendency) => (
         <ConflictPendency key={pendency.id} process={process} pendency={pendency} onChange={onChange} />
       ))}
-    </div>
+    </StepSection>
   );
 }
 
 function AnswerLine({ answer }: { answer: ConflictingAnswer }) {
   return (
-    <li>
-      <span className="text-muted-foreground">
+    <li className="bg-card flex flex-col gap-2 rounded-md p-4">
+      <span className="text-muted-foreground text-xs">
         Pergunta {answer.question.number} do Bloco {answer.question.blockNumber} (Etapa {answer.question.stage}) · {answer.question.wording}
       </span>
-      <br />“{answer.answer}”{answer.superseded && <span className="text-muted-foreground"> · já substituída por uma Versão nova</span>}
+      <span className="text-base font-semibold">
+        “{answer.answer}”{answer.superseded && <span className="text-muted-foreground font-normal"> · já substituída por uma Versão nova</span>}
+      </span>
     </li>
   );
 }
 
-const VerdictLine = ({ verdict }: { verdict: ConflictVerdict }) => <JudgmentLine {...verdict} texts={conflictText} />;
+// As duas respostas lado a lado: o conflito é entre elas.
+const AnswerPair = ({ answers: [one, other] }: { answers: [ConflictingAnswer, ConflictingAnswer] }) => (
+  <ul className="grid gap-2 md:grid-cols-2">
+    <AnswerLine answer={one} />
+    <AnswerLine answer={other} />
+  </ul>
+);
+
+const VerdictLine = ({ verdict }: { verdict: ConflictVerdict }) => <JudgmentLine {...verdict} texts={conflictText} yesIs="bad" />;
 
 const FailureLine = ({ assessment }: { assessment: ConflictAssessment }) => (
   <FailedJudgment failureReason={assessment.failureReason} message={assessment.message} fallback="A Avaliação de conflito falhou." />
@@ -120,10 +129,10 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
   const retry = () => act(() => retryConflictAssessment(processId, check.id), "Não foi possível pedir a Avaliação de conflito.");
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-3">
+    <div className="border-signal-line flex flex-col gap-4 border-t pt-5">
       {check.status === "not_assessed" && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-muted-foreground text-xs">O Jev ainda não avaliou se as respostas recém-confirmadas conflitam com as outras.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>O Jev ainda não avaliou se as respostas recém-confirmadas conflitam com as outras.</p>
           <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
             {saving ? "Avaliando…" : "Avaliar conflito"}
           </Button>
@@ -132,7 +141,7 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
       {check.status === "assessment_failed" && latest && (
         <div className="flex flex-col gap-2">
           <FailureLine assessment={latest} />
-          <p className="text-muted-foreground text-xs">
+          <p>
             {pending.length === 1 ? "Um par de respostas ficou" : `${pending.length} pares de respostas ficaram`} sem Avaliação. Tente
             de novo ou decida sem o Jev, par a par ou todos de uma vez como sem conflito; a decisão fica registrada.
           </p>
@@ -140,29 +149,26 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
             <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
               Tentar de novo
             </Button>
-            <Button size="sm" disabled={saving} onClick={() => decide(pending.map((pair) => pair.id), "dismiss")}>
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => decide(pending.map((pair) => pair.id), "dismiss")}>
               {pending.length === 1 ? "Não é conflito" : `Nenhum dos ${pending.length} é conflito`}
             </Button>
           </div>
         </div>
       )}
       {(check.status === "assessment_failed" || check.status === "awaiting_decision") && (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-7">
           {pending.map((pair) => (
-            <li key={pair.id} className="flex flex-col gap-2">
-              <ul className="flex flex-col gap-1 text-xs">
-                <AnswerLine answer={pair.answer} />
-                <AnswerLine answer={pair.other} />
-              </ul>
+            <li key={pair.id} className="flex flex-col gap-3">
+              <AnswerPair answers={[pair.answer, pair.other]} />
               {pair.verdict && <VerdictLine verdict={pair.verdict} />}
-              <p className="text-muted-foreground text-xs">
+              <p>
                 {pair.verdict ? "O Jev não tem certeza." : "Sem Avaliação do Jev."} Decida se estas respostas estão em conflito.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" disabled={saving} onClick={() => decide([pair.id], "open_pendency")}>
                   Abrir Pendência de conflito
                 </Button>
-                <Button size="sm" disabled={saving} onClick={() => decide([pair.id], "dismiss")}>
+                <Button variant="outline" size="sm" disabled={saving} onClick={() => decide([pair.id], "dismiss")}>
                   Não é conflito
                 </Button>
               </div>
@@ -184,20 +190,15 @@ function ConflictPendency({ process, pendency, onChange }: { process: ProcessDet
   // Restrições só existem a partir da Etapa R; a revisão vale em qualquer Etapa desde então.
   const canRevise = constraints.length > 0;
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="border-signal-line flex flex-col gap-4 border-t pt-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant="destructive">Pendência de conflito</Badge>
-        <span className="text-muted-foreground text-xs">
-          {conflict.openedBy === "jev" ? "O Jev avaliou que as respostas são incompatíveis." : "Você abriu esta Pendência."}
-        </span>
+        <span>{conflict.openedBy === "jev" ? "O Jev avaliou que as respostas são incompatíveis." : "Você abriu esta Pendência."}</span>
       </div>
-      <ul className="flex flex-col gap-1 text-xs">
-        <AnswerLine answer={conflict.answers[0]} />
-        <AnswerLine answer={conflict.answers[1]} />
-      </ul>
+      <AnswerPair answers={[conflict.answers[0], conflict.answers[1]]} />
       {verdict ? <VerdictLine verdict={verdict} /> : <FailureLine assessment={conflict.conflictAssessment} />}
       <ResolutionQuestionView processId={process.id} pendency={pendency} onChange={onChange} />
-      <p className="text-muted-foreground text-xs">
+      <p className="max-w-[72ch]">
         Para resolver, corrija uma das respostas na Pergunta (uma Versão nova substitui esta Pendência), reveja uma Restrição ou
         registre um esclarecimento.
       </p>
@@ -220,7 +221,7 @@ function ResolutionQuestionView({ processId, pendency, onChange }: { processId: 
   if (question === null) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">A IA ainda não formulou a pergunta de resolução.</p>
+        <p>A IA ainda não formulou a pergunta de resolução.</p>
         <Button
           variant="outline"
           size="sm"
@@ -236,16 +237,16 @@ function ResolutionQuestionView({ processId, pendency, onChange }: { processId: 
   const last = question.attempts.at(-1)!;
   return (
     <div className="flex flex-col gap-2">
-      {question.status === "running" && <p className="text-muted-foreground text-xs">A IA está formulando a pergunta de resolução…</p>}
+      {question.status === "running" && <AiWorking>A IA está formulando a pergunta de resolução…</AiWorking>}
       {question.question && (
-        <p className="bg-muted rounded-md p-2 text-sm">
-          <span className="text-muted-foreground text-xs">Pergunta da IA: </span>
-          {question.question}
-        </p>
+        <Callout tone="ai" className="gap-1.5">
+          <Badge variant="ai">Pergunta da IA</Badge>
+          <p className="max-w-[72ch] text-base">{question.question}</p>
+        </Callout>
       )}
       {question.status !== "running" && question.status !== "completed" && (
         <>
-          <p className="text-xs">{attemptProblem(last)}</p>
+          <p className="font-semibold">{attemptProblem(last)}</p>
           <NewAttempt last={last} open={(cli) => requestResolutionQuestion(processId, pendency.id, cli)} onChange={onChange} />
         </>
       )}
@@ -267,14 +268,14 @@ function Clarification({ processId, pendencyId, onChange }: { processId: string;
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-xs font-normal">
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <Label htmlFor={id}>
         Esclarecimento: há uma alternativa provisória, ou algo foi mal entendido?
       </Label>
       <Textarea id={id} value={text} rows={2} disabled={saving} onChange={(event) => setText(event.target.value)} />
       {error && <p className="text-destructive text-xs">{error}</p>}
       <div className="flex justify-end">
-        <Button type="submit" size="sm" disabled={saving || text.trim() === ""}>
+        <Button type="submit" disabled={saving || text.trim() === ""}>
           {saving ? "Registrando…" : "Registrar esclarecimento"}
         </Button>
       </div>

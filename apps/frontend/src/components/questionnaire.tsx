@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import {
   ApiError,
   discardDraft,
@@ -12,9 +13,9 @@ import {
   type Question,
 } from "@/api";
 import { ImpactLine, confirmationName } from "@/components/reassessments";
+import { Callout } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -161,42 +162,44 @@ export function Questionnaire({
   const total = block.questions.length;
 
   return (
-    <Card className="gap-4">
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardDescription>
-            Bloco {block.number}
-            {block.inherited && " · Respostas herdadas"} · Pergunta {index + 1} de {total}
-          </CardDescription>
-          <nav className="flex gap-1" aria-label="Perguntas do Bloco">
-            {block.questions.map((item, position) => {
-              const changed = !sameValue((edits[item.id] ?? storedEdit(item)).value, answeredValue(item));
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => go(position)}
-                  aria-current={position === index ? "step" : undefined}
-                  title={item.subject}
-                  className={cn(
-                    "relative flex size-7 items-center justify-center rounded-md border text-xs font-medium",
-                    position === index
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : item.answer || item.unknown
-                        ? "bg-secondary"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {position + 1}
-                  {changed && (
-                    <span className="bg-primary absolute -top-1 -right-1 size-2 rounded-full" aria-label="rascunho" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </CardHeader>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground tabular-nums">
+          Pergunta {index + 1} de {total}
+        </p>
+        <nav className="flex flex-wrap gap-1.5" aria-label="Perguntas do Bloco">
+          {block.questions.map((item, position) => {
+            const changed = !sameValue((edits[item.id] ?? storedEdit(item)).value, answeredValue(item));
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => go(position)}
+                aria-current={position === index ? "step" : undefined}
+                aria-label={`Pergunta ${position + 1}: ${item.subject}`}
+                title={item.subject}
+                className={cn(
+                  "focus-visible:ring-ring/50 relative flex size-10 items-center justify-center rounded-md border text-sm font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px]",
+                  position === index
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : item.answer || item.unknown
+                      ? "border-ink bg-ink text-paper hover:bg-secondary-foreground"
+                      : "border-input bg-card text-muted-foreground hover:border-foreground hover:text-foreground",
+                )}
+              >
+                {position + 1}
+                {changed && (
+                  <span
+                    role="img"
+                    aria-label="rascunho"
+                    className="border-card bg-amber absolute -top-1 -right-1 size-3 rounded-full border-2"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
       <QuestionView
         key={question.id}
         processId={processId}
@@ -211,19 +214,23 @@ export function Questionnaire({
         onChange={onChange}
       />
       {draftFailed && (
-        <p className="text-destructive px-6 text-xs">
+        <p role="alert" className="text-destructive">
           Não foi possível guardar o rascunho. O que você preencheu continua aqui; tente salvar a resposta.
         </p>
       )}
-      <CardFooter className="justify-between">
-        <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => go(index - 1)}>
-          ← Anterior
-        </Button>
-        <Button variant="ghost" size="sm" disabled={index === total - 1} onClick={() => go(index + 1)}>
-          Próxima →
-        </Button>
-      </CardFooter>
-    </Card>
+      {total > 1 && (
+        <div className="-mx-3 flex justify-between">
+          <Button variant="ghost" disabled={index === 0} onClick={() => go(index - 1)}>
+            <ArrowLeftIcon aria-hidden />
+            Anterior
+          </Button>
+          <Button variant="ghost" disabled={index === total - 1} onClick={() => go(index + 1)}>
+            Próxima
+            <ArrowRightIcon aria-hidden />
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -311,14 +318,15 @@ function QuestionView({
   }
 
   return (
-    <CardContent className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{question.subject}</p>
-        <CardTitle className="text-base">{question.wording}</CardTitle>
-        <p className="text-muted-foreground text-sm">{question.contextRelation}</p>
+    <div className="flex flex-col gap-5">
+      <div className="flex max-w-[72ch] flex-col gap-2">
+        <h4 className="text-[1.375rem] leading-snug font-bold">{question.wording}</h4>
+        <p className="text-muted-foreground">
+          <span className="text-foreground font-semibold">{question.subject}.</span> {question.contextRelation}
+        </p>
         {question.reformulates && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium">
+            <span className="font-semibold">
               Reformula a Pergunta {question.reformulates.number} do Bloco {question.reformulates.blockNumber}:
             </span>{" "}
             “{question.reformulates.wording}”. A resposta dada lá continua ligada ao texto que você viu.
@@ -326,10 +334,10 @@ function QuestionView({
         )}
         {question.rationale && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium">Por que perguntamos:</span> {question.rationale}
+            <span className="font-semibold">Por que perguntamos:</span> {question.rationale}
           </p>
         )}
-        <div className="flex flex-wrap gap-1">
+        <div className="mt-1 flex flex-wrap gap-1.5">
           {question.stagePoints.map((point) => (
             <Badge key={point.key} variant="secondary">
               {point.name}
@@ -345,17 +353,17 @@ function QuestionView({
       )}
 
       {question.unknown && (
-        <div className="flex flex-col gap-1 rounded-md border border-dashed p-3 text-sm">
-          <Badge variant="outline">Informação desconhecida</Badge>
-          <p className="text-muted-foreground text-xs">
+        <Callout tone="waiting" className="gap-1.5">
+          <p className="font-semibold">Informação desconhecida</p>
+          <p>
             Você registrou que não sabe. Isso fica visível como Pendência; se souber depois, responda aqui e ela se
             resolve.
           </p>
-        </div>
+        </Callout>
       )}
 
       {superseded && (
-        <div className="border-destructive/50 flex flex-col gap-2 rounded-md border p-3 text-sm">
+        <Callout tone="danger">
           <p>
             Esta resposta mudou depois que você começou a alterá-la (talvez em outra aba). A Versão que vale está acima;
             o que você preencheu continua nos campos.
@@ -368,9 +376,13 @@ function QuestionView({
               Descartar o que preenchi
             </Button>
           </div>
-        </div>
+        </Callout>
       )}
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
 
       {!superseded && (
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -378,17 +390,16 @@ function QuestionView({
             <span className="text-muted-foreground mr-auto text-xs">Rascunho, ainda não salvo como resposta.</span>
           )}
           {(changed || question.draft) && (
-            <Button variant="ghost" size="sm" disabled={saving} onClick={discard}>
+            <Button variant="ghost" disabled={saving} onClick={discard}>
               Descartar rascunho
             </Button>
           )}
           {!question.answer && !question.unknown && (
-            <Button variant="ghost" size="sm" disabled={saving} onClick={registerUnknown}>
+            <Button variant="outline" disabled={saving} onClick={registerUnknown}>
               Não sei
             </Button>
           )}
           <Button
-            size="sm"
             disabled={saving || !changed || !isComplete(question, edit.value)}
             onClick={() => save(edit.basedOnVersionId)}
           >
@@ -403,9 +414,13 @@ function QuestionView({
           </Button>
         </div>
       )}
-    </CardContent>
+    </div>
   );
 }
+
+// Uma alternativa é a linha inteira: clicar em qualquer ponto dela marca.
+const choiceRow =
+  "flex items-start gap-3 rounded-md border bg-white px-4 py-3 text-base leading-snug font-normal transition-colors hover:border-foreground has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-cobalt-soft has-[:disabled]:opacity-60";
 
 function AnswerInput({
   question,
@@ -444,24 +459,24 @@ function AnswerInput({
         value={selected[0] === undefined ? "" : String(selected[0])}
         onValueChange={(choice) => onChange({ selectedChoices: [Number(choice)] })}
         disabled={disabled}
+        aria-label={question.wording}
+        className="gap-2"
       >
         {question.choices.map((label, choice) => (
-          <div key={choice} className="flex items-center gap-2">
+          <Label key={choice} htmlFor={id(choice)} className={choiceRow}>
             <RadioGroupItem value={String(choice)} id={id(choice)} />
-            <Label htmlFor={id(choice)} className="font-normal">
-              {label}
-            </Label>
-          </div>
+            {label}
+          </Label>
         ))}
       </RadioGroup>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-xs">Marque uma ou mais alternativas.</p>
+    <div role="group" aria-label={question.wording} className="flex flex-col gap-2">
+      <p className="text-muted-foreground">Marque uma ou mais alternativas.</p>
       {question.choices.map((label, choice) => (
-        <div key={choice} className="flex items-center gap-2">
+        <Label key={choice} htmlFor={id(choice)} className={choiceRow}>
           <Checkbox
             id={id(choice)}
             checked={selected.includes(choice)}
@@ -475,10 +490,8 @@ function AnswerInput({
               })
             }
           />
-          <Label htmlFor={id(choice)} className="font-normal">
-            {label}
-          </Label>
-        </div>
+          {label}
+        </Label>
       ))}
     </div>
   );
@@ -508,12 +521,12 @@ function SavedAnswer({
 }) {
   const { current, previous } = question.answer!;
   return (
-    <div className="bg-muted/50 flex flex-col gap-1 rounded-md p-3 text-sm">
+    <div className="bg-background flex flex-col gap-1.5 rounded-md p-4">
       <p className="text-muted-foreground text-xs">
         Resposta salva · Versão {current.number} · {formatDate(current.createdAt)} ·{" "}
         {savedAnswerStatus(current.confirmed, synthesized, reassessing)}
       </p>
-      <p className="whitespace-pre-wrap">{describeAnswer(question, current)}</p>
+      <p className="max-w-[72ch] font-semibold whitespace-pre-wrap">{describeAnswer(question, current)}</p>
       {impactAssessments.length > 0 && (
         <details className="text-muted-foreground text-xs">
           <summary className="cursor-pointer">Avaliações de impacto desta Versão ({impactAssessments.length})</summary>

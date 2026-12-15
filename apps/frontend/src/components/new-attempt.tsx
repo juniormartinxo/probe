@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ApiError, clis, type Attempt, type Cli } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cliName } from "@/refinement";
 
 // Nova tentativa de uma Solicitação à IA que não trouxe resultado. A CLI começa como a da tentativa
@@ -43,7 +44,7 @@ export function NewAttempt({
         <Label htmlFor={id} className="font-normal">
           CLI
         </Label>
-        <select
+        <NativeSelect
           id={id}
           value={cli}
           onChange={(event) => {
@@ -51,7 +52,6 @@ export function NewAttempt({
             setError(undefined);
           }}
           disabled={sending}
-          className="border-input bg-background h-8 rounded-md border px-2 text-sm"
         >
           {clis.map((candidate) => (
             <option key={candidate} value={candidate}>
@@ -59,8 +59,8 @@ export function NewAttempt({
               {candidate === last.cli ? " (a mesma)" : ""}
             </option>
           ))}
-        </select>
-        <Button variant="outline" size="sm" disabled={sending} onClick={handleNewAttempt}>
+        </NativeSelect>
+        <Button variant="outline" disabled={sending} onClick={handleNewAttempt}>
           {sending ? "Pedindo…" : "Tentar novamente"}
         </Button>
       </div>

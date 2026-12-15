@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T12:30:00Z",
+  "title": "Design System: PROBE",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Cobalto", "canonical": "#2747d1", "tonalRamp": ["oklch(15.0% 0.096 267)", "oklch(26.4% 0.161 267)", "oklch(37.9% 0.203 267)", "oklch(49.3% 0.214 267)", "oklch(60.7% 0.214 267)", "oklch(72.1% 0.171 267)", "oklch(83.6% 0.107 267)", "oklch(95.0% 0.054 267)"] },
+      "primary-foreground": { "role": "primary", "displayName": "Texto sobre cobalto", "canonical": "#ffffff", "tonalRamp": ["oklch(15.0% 0.000 0)", "oklch(26.4% 0.000 0)", "oklch(37.9% 0.000 0)", "oklch(49.3% 0.000 0)", "oklch(60.7% 0.000 0)", "oklch(72.1% 0.000 0)", "oklch(83.6% 0.000 0)", "oklch(95.0% 0.000 0)"] },
+      "cobalt-deep": { "role": "primary", "displayName": "Cobalto profundo", "canonical": "#1b35a6", "tonalRamp": ["oklch(15.0% 0.082 267)", "oklch(26.4% 0.137 267)", "oklch(37.9% 0.174 267)", "oklch(49.3% 0.183 267)", "oklch(60.7% 0.183 267)", "oklch(72.1% 0.146 267)", "oklch(83.6% 0.091 267)", "oklch(95.0% 0.046 267)"] },
+      "cobalt-soft": { "role": "primary", "displayName": "Cobalto claro", "canonical": "#eef0fb", "tonalRamp": ["oklch(15.0% 0.007 278)", "oklch(26.4% 0.011 278)", "oklch(37.9% 0.014 278)", "oklch(49.3% 0.015 278)", "oklch(60.7% 0.015 278)", "oklch(72.1% 0.012 278)", "oklch(83.6% 0.007 278)", "oklch(95.0% 0.004 278)"] },
+      "background": { "role": "neutral", "displayName": "Papel", "canonical": "#f4f2ec", "tonalRamp": ["oklch(15.0% 0.004 91)", "oklch(26.4% 0.006 91)", "oklch(37.9% 0.008 91)", "oklch(49.3% 0.008 91)", "oklch(60.7% 0.008 91)", "oklch(72.1% 0.007 91)", "oklch(83.6% 0.004 91)", "oklch(95.0% 0.002 91)"] },
+      "card": { "role": "neutral", "displayName": "Folha", "canonical": "#fbfaf7", "tonalRamp": ["oklch(15.0% 0.002 91)", "oklch(26.4% 0.003 91)", "oklch(37.9% 0.004 91)", "oklch(49.3% 0.004 91)", "oklch(60.7% 0.004 91)", "oklch(72.1% 0.003 91)", "oklch(83.6% 0.002 91)", "oklch(95.0% 0.001 91)"] },
+      "field": { "role": "neutral", "displayName": "Campo", "canonical": "#ffffff", "tonalRamp": ["oklch(15.0% 0.000 0)", "oklch(26.4% 0.000 0)", "oklch(37.9% 0.000 0)", "oklch(49.3% 0.000 0)", "oklch(60.7% 0.000 0)", "oklch(72.1% 0.000 0)", "oklch(83.6% 0.000 0)", "oklch(95.0% 0.000 0)"] },
+      "ink": { "role": "neutral", "displayName": "Tinta", "canonical": "#15171c", "tonalRamp": ["oklch(15.0% 0.005 268)", "oklch(26.4% 0.008 268)", "oklch(37.9% 0.010 268)", "oklch(49.3% 0.010 268)", "oklch(60.7% 0.010 268)", "oklch(72.1% 0.008 268)", "oklch(83.6% 0.005 268)", "oklch(95.0% 0.003 268)"] },
+      "secondary-foreground": { "role": "neutral", "displayName": "Tinta em hover", "canonical": "#2a2d35", "tonalRamp": ["oklch(15.0% 0.007 269)", "oklch(26.4% 0.011 269)", "oklch(37.9% 0.014 269)", "oklch(49.3% 0.015 269)", "oklch(60.7% 0.015 269)", "oklch(72.1% 0.012 269)", "oklch(83.6% 0.008 269)", "oklch(95.0% 0.004 269)"] },
+      "ink-line": { "role": "neutral", "displayName": "Linha na tinta", "canonical": "#363943", "tonalRamp": ["oklch(15.0% 0.008 272)", "oklch(26.4% 0.013 272)", "oklch(37.9% 0.017 272)", "oklch(49.3% 0.018 272)", "oklch(60.7% 0.018 272)", "oklch(72.1% 0.014 272)", "oklch(83.6% 0.009 272)", "oklch(95.0% 0.004 272)"] },
+      "ink-muted": { "role": "neutral", "displayName": "Texto apagado na tinta", "canonical": "#b4b5b3", "tonalRamp": ["oklch(15.0% 0.001 129)", "oklch(26.4% 0.002 129)", "oklch(37.9% 0.003 129)", "oklch(49.3% 0.003 129)", "oklch(60.7% 0.003 129)", "oklch(72.1% 0.002 129)", "oklch(83.6% 0.002 129)", "oklch(95.0% 0.001 129)"] },
+      "muted-foreground": { "role": "neutral", "displayName": "Texto secundário", "canonical": "#565a64", "tonalRamp": ["oklch(15.0% 0.008 268)", "oklch(26.4% 0.013 268)", "oklch(37.9% 0.016 268)", "oklch(49.3% 0.017 268)", "oklch(60.7% 0.017 268)", "oklch(72.1% 0.014 268)", "oklch(83.6% 0.008 268)", "oklch(95.0% 0.004 268)"] },
+      "secondary": { "role": "neutral", "displayName": "Papel escuro", "canonical": "#ebe8df", "tonalRamp": ["oklch(15.0% 0.006 92)", "oklch(26.4% 0.009 92)", "oklch(37.9% 0.012 92)", "oklch(49.3% 0.012 92)", "oklch(60.7% 0.012 92)", "oklch(72.1% 0.010 92)", "oklch(83.6% 0.006 92)", "oklch(95.0% 0.003 92)"] },
+      "border": { "role": "neutral", "displayName": "Linha", "canonical": "#dad6cb", "tonalRamp": ["oklch(15.0% 0.007 90)", "oklch(26.4% 0.012 90)", "oklch(37.9% 0.015 90)", "oklch(49.3% 0.016 90)", "oklch(60.7% 0.016 90)", "oklch(72.1% 0.012 90)", "oklch(83.6% 0.008 90)", "oklch(95.0% 0.004 90)"] },
+      "input": { "role": "neutral", "displayName": "Linha de campo", "canonical": "#918d80", "tonalRamp": ["oklch(15.0% 0.009 93)", "oklch(26.4% 0.015 93)", "oklch(37.9% 0.019 93)", "oklch(49.3% 0.019 93)", "oklch(60.7% 0.019 93)", "oklch(72.1% 0.016 93)", "oklch(83.6% 0.010 93)", "oklch(95.0% 0.005 93)"] },
+      "destructive": { "role": "secondary", "displayName": "Vermelho de texto", "canonical": "#b42d19", "tonalRamp": ["oklch(15.0% 0.079 31)", "oklch(26.4% 0.131 31)", "oklch(37.9% 0.166 31)", "oklch(49.3% 0.175 31)", "oklch(60.7% 0.175 31)", "oklch(72.1% 0.140 31)", "oklch(83.6% 0.087 31)", "oklch(95.0% 0.044 31)"] },
+      "signal": { "role": "secondary", "displayName": "Sinal", "canonical": "#d23c26", "tonalRamp": ["oklch(15.0% 0.086 31)", "oklch(26.4% 0.143 31)", "oklch(37.9% 0.181 31)", "oklch(49.3% 0.190 31)", "oklch(60.7% 0.190 31)", "oklch(72.1% 0.152 31)", "oklch(83.6% 0.095 31)", "oklch(95.0% 0.048 31)"] },
+      "signal-soft": { "role": "secondary", "displayName": "Sinal claro", "canonical": "#faece8", "tonalRamp": ["oklch(15.0% 0.007 37)", "oklch(26.4% 0.012 37)", "oklch(37.9% 0.015 37)", "oklch(49.3% 0.016 37)", "oklch(60.7% 0.016 37)", "oklch(72.1% 0.013 37)", "oklch(83.6% 0.008 37)", "oklch(95.0% 0.004 37)"] },
+      "signal-line": { "role": "secondary", "displayName": "Linha de sinal", "canonical": "#e3a79c", "tonalRamp": ["oklch(15.0% 0.033 31)", "oklch(26.4% 0.055 31)", "oklch(37.9% 0.070 31)", "oklch(49.3% 0.073 31)", "oklch(60.7% 0.073 31)", "oklch(72.1% 0.059 31)", "oklch(83.6% 0.037 31)", "oklch(95.0% 0.018 31)"] },
+      "amber": { "role": "tertiary", "displayName": "Âmbar", "canonical": "#c97a12", "tonalRamp": ["oklch(15.0% 0.064 65)", "oklch(26.4% 0.106 65)", "oklch(37.9% 0.134 65)", "oklch(49.3% 0.141 65)", "oklch(60.7% 0.141 65)", "oklch(72.1% 0.113 65)", "oklch(83.6% 0.071 65)", "oklch(95.0% 0.035 65)"] },
+      "amber-ink": { "role": "tertiary", "displayName": "Âmbar de texto", "canonical": "#7c4a06", "tonalRamp": ["oklch(15.0% 0.045 66)", "oklch(26.4% 0.074 66)", "oklch(37.9% 0.094 66)", "oklch(49.3% 0.099 66)", "oklch(60.7% 0.099 66)", "oklch(72.1% 0.079 66)", "oklch(83.6% 0.050 66)", "oklch(95.0% 0.025 66)"] },
+      "amber-soft": { "role": "tertiary", "displayName": "Âmbar claro", "canonical": "#f6ead3", "tonalRamp": ["oklch(15.0% 0.015 84)", "oklch(26.4% 0.025 84)", "oklch(37.9% 0.031 84)", "oklch(49.3% 0.033 84)", "oklch(60.7% 0.033 84)", "oklch(72.1% 0.026 84)", "oklch(83.6% 0.017 84)", "oklch(95.0% 0.008 84)"] },
+      "moss": { "role": "tertiary", "displayName": "Musgo", "canonical": "#3f7a4f", "tonalRamp": ["oklch(15.0% 0.041 151)", "oklch(26.4% 0.069 151)", "oklch(37.9% 0.087 151)", "oklch(49.3% 0.092 151)", "oklch(60.7% 0.092 151)", "oklch(72.1% 0.074 151)", "oklch(83.6% 0.046 151)", "oklch(95.0% 0.023 151)"] },
+      "moss-ink": { "role": "tertiary", "displayName": "Musgo de texto", "canonical": "#24573a", "tonalRamp": ["oklch(15.0% 0.033 156)", "oklch(26.4% 0.055 156)", "oklch(37.9% 0.070 156)", "oklch(49.3% 0.074 156)", "oklch(60.7% 0.074 156)", "oklch(72.1% 0.059 156)", "oklch(83.6% 0.037 156)", "oklch(95.0% 0.018 156)"] },
+      "moss-soft": { "role": "tertiary", "displayName": "Musgo claro", "canonical": "#dcebdf", "tonalRamp": ["oklch(15.0% 0.010 152)", "oklch(26.4% 0.017 152)", "oklch(37.9% 0.021 152)", "oklch(49.3% 0.023 152)", "oklch(60.7% 0.023 152)", "oklch(72.1% 0.018 152)", "oklch(83.6% 0.011 152)", "oklch(95.0% 0.006 152)"] }
+    },
+    "typographyMeta": {
+      "stage-letter": { "displayName": "Stage letter", "purpose": "Letra P, R, O, B ou E nas colunas." },
+      "display": { "displayName": "Display", "purpose": "Só \"Novo Processo\", na página inicial." },
+      "headline": { "displayName": "Headline", "purpose": "Títulos de página." },
+      "stage-name": { "displayName": "Stage name", "purpose": "Nome da Etapa no cabeçalho da coluna aberta." },
+      "title": { "displayName": "Title", "purpose": "Partes da coluna e seções do relatório." },
+      "subtitle": { "displayName": "Subtitle", "purpose": "Títulos dentro de uma parte e nome da Etapa na lombada." },
+      "item-title": { "displayName": "Item title", "purpose": "Nome de um item, como um Ponto avaliado ou uma Opção na matriz." },
+      "text-base": { "displayName": "Body", "purpose": "Campos, alternativas de resposta e textos em vigor." },
+      "text-sm": { "displayName": "Body, controles", "purpose": "Corpo padrão da coluna e do relatório." },
+      "text-xs": { "displayName": "Label", "purpose": "Datas, origem, legendas, resumos da lombada e Badges." },
+      "button": { "displayName": "Botão", "purpose": "Rótulo dos botões." }
+    },
+    "shadows": [
+      { "name": "painel-lateral", "value": "-24px 0 48px -32px rgb(21 23 28 / 0.5)", "purpose": "Só no painel do Resumo do entendimento." }
+    ],
+    "motion": [
+      { "name": "stage-transition", "value": "300ms cubic-bezier(0.2, 0.7, 0.2, 1)", "purpose": "View Transition que abre uma coluna e fecha a outra." },
+      { "name": "stage-crossfade", "value": "180ms", "purpose": "Troca das imagens antiga e nova na mesma transição." },
+      { "name": "control", "value": "150ms", "purpose": "Cor, borda e escala dos controles." },
+      { "name": "disclosure", "value": "160ms cubic-bezier(0.2, 0.7, 0.2, 1)", "purpose": "Seta dos detalhes recolhidos." },
+      { "name": "sheet", "value": "200ms ease-out", "purpose": "Entrada e saída do painel lateral." },
+      { "name": "ai-march", "value": "700ms linear infinite", "purpose": "Tracejado da IA enquanto ela trabalha." },
+      { "name": "reduced-motion", "value": "0.01ms", "purpose": "Com prefers-reduced-motion, animações e transições param e a View Transition não é chamada." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação principal de um grupo.",
+      "html": "<button type='button' class='ds-btn-primary'>Aceitar</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 7px; background: var(--primary); color: #fff; font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, scale 150ms; } .ds-btn-primary:hover { background: var(--cobalt-deep); } .ds-btn-primary:focus-visible { box-shadow: 0 0 0 3px rgb(39 71 209 / 0.5); } .ds-btn-primary:active { scale: 0.98; } .ds-btn-primary:disabled { opacity: 0.45; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação alternativa. No tamanho sm, as respostas possíveis quando o Jev não tem certeza.",
+      "html": "<button type='button' class='ds-btn-outline'>Editar</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--input); border-radius: 7px; background: var(--card); color: var(--foreground); font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, border-color 150ms, scale 150ms; } .ds-btn-outline:hover { border-color: var(--foreground); background: var(--background); } .ds-btn-outline:focus-visible { box-shadow: 0 0 0 3px rgb(39 71 209 / 0.5); } .ds-btn-outline:active { scale: 0.98; } .ds-btn-outline:disabled { opacity: 0.45; pointer-events: none; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Cancelar, descartar e navegar.",
+      "html": "<button type='button' class='ds-btn-ghost'>Descartar</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 7px; background: transparent; color: var(--foreground); font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, scale 150ms; } .ds-btn-ghost:hover { background: rgb(21 23 28 / 0.07); } .ds-btn-ghost:focus-visible { box-shadow: 0 0 0 3px rgb(39 71 209 / 0.5); } .ds-btn-ghost:active { scale: 0.98; } .ds-btn-ghost:disabled { opacity: 0.45; pointer-events: none; }"
+    },
+    {
+      "name": "Badges",
+      "kind": "chip",
+      "refersTo": "badge-confirmed",
+      "description": "Quem disse e em que estado está.",
+      "html": "<span class='ds-badge ds-badge-confirmed'>Confirmado</span> <span class='ds-badge ds-badge-ai'>Sugestão da IA</span> <span class='ds-badge ds-badge-success'>Viável</span> <span class='ds-badge ds-badge-warning'>IA e Jev discordam</span> <span class='ds-badge ds-badge-destructive'>Inviável</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid transparent; border-radius: 5px; font: 600 14px/1.25 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-badge-confirmed { background: var(--ink); color: var(--background); } .ds-badge-ai { border: 1px dashed var(--primary); background: var(--cobalt-soft); color: var(--cobalt-deep); } .ds-badge-success { background: var(--moss-soft); color: var(--moss-ink); } .ds-badge-warning { background: var(--amber-soft); color: var(--amber-ink); } .ds-badge-destructive { background: var(--destructive); color: #fff; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de uma linha com rótulo.",
+      "html": "<label class='ds-field-label' for='ds-field'>Opção</label><input id='ds-field' class='ds-field' type='text'>",
+      "css": ".ds-field-label { display: block; margin-bottom: 8px; color: var(--foreground); font: 600 16px/1.375 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-field { box-sizing: border-box; width: 100%; height: 40px; padding: 4px 12px; border: 1px solid var(--input); border-radius: 7px; background: #fff; color: var(--foreground); font: 400 17px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; outline: none; transition: border-color 150ms, box-shadow 150ms; } .ds-field:hover { border-color: var(--foreground); } .ds-field:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px rgb(39 71 209 / 0.5); } .ds-field[aria-invalid='true'] { border-color: var(--destructive); } .ds-field:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Lombadas das Etapas",
+      "kind": "nav",
+      "refersTo": "spine-done",
+      "description": "Os três estados da coluna fechada: confirmada, atual e à frente.",
+      "html": "<div class='ds-spines'><button type='button' class='ds-spine ds-spine-done'><span class='ds-spine-letter'>P</span><span class='ds-spine-name'>Problema</span><span>O deploy leva 40 minutos.</span></button><button type='button' class='ds-spine ds-spine-current'><span class='ds-spine-letter'>R</span><span class='ds-spine-name'>Restrições</span><span>Etapa atual</span></button><button type='button' class='ds-spine ds-spine-ahead' disabled><span class='ds-spine-letter'>O</span><span class='ds-spine-name'>Opções</span><span>Abre depois da Etapa R</span></button></div>",
+      "css": ".ds-spines { display: flex; } .ds-spine { display: flex; flex-direction: column; box-sizing: border-box; width: 176px; height: 280px; padding: 24px 20px; border: 0; border-right: 1px solid var(--border); text-align: left; font: 400 14px/1.45 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; cursor: pointer; outline: none; transition: background-color 150ms, color 150ms; } .ds-spine-letter { font: 800 64px/0.8 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-spine-name { margin: 10px 0 20px; font: 700 20px/1.25 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-spine-done { border-color: var(--ink-line); background: var(--ink); color: var(--background); } .ds-spine-done:hover { background: var(--secondary-foreground); } .ds-spine-current { background: var(--primary); color: #fff; } .ds-spine-current:hover { background: var(--cobalt-deep); } .ds-spine:focus-visible { box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.7); } .ds-spine-ahead { background-color: var(--background); background-image: linear-gradient(to right, rgb(21 23 28 / 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgb(21 23 28 / 0.04) 1px, transparent 1px); background-size: 28px 28px; color: var(--muted-foreground); } .ds-spine:disabled { cursor: default; }"
+    },
+    {
+      "name": "Cabeçalho da coluna atual",
+      "kind": "custom",
+      "refersTo": "panel-header-current",
+      "description": "Letra, nome, andamento dos Pontos e botão do próximo passo.",
+      "html": "<header class='ds-panel'><span class='ds-panel-letter' aria-hidden='true'>B</span><div class='ds-panel-text'><h2 class='ds-panel-name'>Balanceamento</h2><div class='ds-panel-status'><span class='ds-panel-points' aria-hidden='true'><span class='ds-panel-point ds-panel-point-closed'></span><span class='ds-panel-point'></span><span class='ds-panel-point'></span><span class='ds-panel-point'></span></span>3 de 4 Pontos ainda abertos</div></div><button type='button' class='ds-btn-paper'>Registrar a Escolha <svg aria-hidden='true' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 5v14'/><path d='m19 12-7 7-7-7'/></svg></button></header>",
+      "css": ".ds-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 16px 32px; background: var(--primary); color: #fff; font: 400 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-panel-letter { font: 800 64px/0.8 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-panel-text { flex: 1; min-width: 0; } .ds-panel-name { margin: 0; font: 700 28px/1.25 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-panel-status { display: flex; align-items: center; gap: 12px; } .ds-panel-points { display: flex; gap: 4px; } .ds-panel-point { width: 24px; height: 8px; border-radius: 2px; background: rgb(255 255 255 / 0.3); } .ds-panel-point-closed { background: #fff; } .ds-btn-paper { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--card); color: var(--cobalt-deep); font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, scale 150ms; } .ds-btn-paper:hover { background: #fff; } .ds-btn-paper:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.6); } .ds-btn-paper:active { scale: 0.98; }"
+    },
+    {
+      "name": "Barra de distribuição do Jev",
+      "kind": "custom",
+      "description": "O julgamento do Jev como veio: resposta, confiança e as três probabilidades.",
+      "html": "<div class='ds-jev'><p class='ds-jev-line'>Jev: <strong>cobre</strong> · confiança 90%</p><div class='ds-jev-bar' aria-hidden='true'><span class='ds-jev-good' style='width: 90%'></span><span class='ds-jev-bad' style='width: 5%'></span><span class='ds-jev-unsure' style='width: 5%'></span></div><p class='ds-jev-legend'><span class='ds-jev-item'><span class='ds-jev-key ds-jev-good'></span>sim 90%</span><span class='ds-jev-item'><span class='ds-jev-key ds-jev-bad'></span>não 5%</span><span class='ds-jev-item'><span class='ds-jev-key ds-jev-unsure'></span>insuficiente 5%</span></p></div>",
+      "css": ".ds-jev { display: flex; flex-direction: column; gap: 6px; max-width: 576px; color: var(--foreground); font: 400 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-jev-line { margin: 0; } .ds-jev-line strong { font-weight: 600; } .ds-jev-bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--border); } .ds-jev-good { background: var(--moss); } .ds-jev-bad { background: var(--signal); } .ds-jev-unsure { background: var(--amber); } .ds-jev-legend { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; } .ds-jev-item { display: inline-flex; align-items: center; gap: 6px; } .ds-jev-key { width: 8px; height: 8px; border-radius: 2px; }"
+    },
+    {
+      "name": "Sugestão da IA",
+      "kind": "card",
+      "refersTo": "callout-ai",
+      "description": "O que a IA sugere, até o usuário aceitar, editar ou descartar.",
+      "html": "<div class='ds-ai'><span class='ds-ai-badge'>Sugestão da IA</span><p class='ds-ai-text'>Fazer o deploy só dos serviços alterados</p></div>",
+      "css": ".ds-ai { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border: 1px dashed var(--primary); border-radius: 8px; background: var(--cobalt-soft); color: var(--foreground); font: 400 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-ai-badge { padding: 2px 8px; border: 1px dashed var(--primary); border-radius: 5px; color: var(--cobalt-deep); font-size: 14px; font-weight: 600; line-height: 1.25; } .ds-ai-text { margin: 0; font-size: 17px; font-weight: 600; }"
+    },
+    {
+      "name": "IA trabalhando",
+      "kind": "custom",
+      "description": "O tracejado da IA anda até a Tentativa terminar.",
+      "html": "<p role='status' class='ds-working'>A IA está propondo Opções…</p>",
+      "css": ".ds-working { margin: 0; padding: 20px; color: var(--cobalt-deep); font: 600 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; background-color: var(--cobalt-soft); background-image: repeating-linear-gradient(90deg, var(--primary) 0 8px, transparent 8px 14px), repeating-linear-gradient(90deg, var(--primary) 0 8px, transparent 8px 14px), repeating-linear-gradient(0deg, var(--primary) 0 8px, transparent 8px 14px), repeating-linear-gradient(0deg, var(--primary) 0 8px, transparent 8px 14px); background-size: calc(100% + 14px) 1.5px, calc(100% + 14px) 1.5px, 1.5px calc(100% + 14px), 1.5px calc(100% + 14px); background-position: -14px 0, 0 100%, 0 0, 100% -14px; background-repeat: no-repeat; animation: ds-march 700ms linear infinite; } @keyframes ds-march { to { background-position: 0 0, -14px 100%, 0 -14px, 100% 0; } } @media (prefers-reduced-motion: reduce) { .ds-working { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Quadro de Cinco Colunas",
+    "overview": "O Processo aberto é um quadro com cinco colunas, uma por Etapa: P, R, O, B, E. Uma coluna fica aberta, com o trabalho. As outras são lombadas: mostram a letra e, quando há largura, o nome e o que já foi decidido. A cor da coluna diz o estado da Etapa.\n\nO material é papel milimetrado, tinta quase preta e um único azul, o cobalto. A superfície é plana e o tema é só claro. A cor forte fica nas colunas, nos cabeçalhos e na ação principal; o resto é papel e linha fina.\n\nQuem disse o quê tem forma própria, não só cor. A IA é tracejada em cobalto. O Jev é uma barra de distribuição. O que o usuário confirmou é tinta cheia.",
+    "keyCharacteristics": [
+      "Cinco colunas, sempre na ordem P·R·O·B·E, com uma só aberta.",
+      "Três estados de Etapa: tinta, cobalto e papel com grade.",
+      "Três vozes com três formas: tracejado, barra e tinta.",
+      "O próximo passo aparece no cabeçalho da coluna e vem primeiro no conteúdo.",
+      "Textos pequenos maiores que o padrão do Tailwind.",
+      "Superfícies planas, separadas por linha e tom."
+    ],
+    "rules": [
+      { "name": "Regra do Estado da Etapa", "section": "colors", "body": "Tinta é Etapa confirmada. Cobalto é Etapa atual. Papel com grade é Etapa à frente. Vale para lombadas, blocos P·R·O·B·E e navegação estreita. Nos blocos pequenos, a Etapa à frente é papel com borda, sem grade." },
+      { "name": "Regra do Cobalto Cheio e do Cobalto Tracejado", "section": "colors", "body": "Cobalto cheio é a Etapa atual, a ação ou a Escolha. Cobalto tracejado é a IA. Os dois nunca trocam de papel." },
+      { "name": "Regra do \"Sim\" do Jev", "section": "colors", "body": "Na barra do Jev, a cor segue a notícia, não a palavra. \"Sim\" é musgo quando cobre ou é compatível, e sinal quando viola, conflita ou afeta. \"Insuficiente\" é sempre âmbar." },
+      { "name": "Regra dos Corpos Redefinidos", "section": "typography", "body": "`src/index.css` muda a escala do Tailwind: `text-xs` é 14px, `text-sm` é 16px e `text-base` é 17px. A Sofia Sans desenha miúdo. 14px é o menor texto do app. Não leia essas classes com os valores padrão." },
+      { "name": "Regra do Próximo Passo Primeiro", "section": "layout", "body": "O botão no cabeçalho da coluna atual e a primeira parte do trabalho saem da mesma função, `nextStep`. O que ela pede é renderizado primeiro. As chaves dos componentes mantêm montado o que muda de lugar, para não perder o que está nos campos." },
+      { "name": "Regra do Movimento Reduzido", "section": "elevation", "body": "Com `prefers-reduced-motion`, a troca de coluna acontece sem transição, a rolagem até o próximo passo é direta e as animações param. A mudança de estado continua visível." },
+      { "name": "Regra dos Botões de Mesmo Peso", "section": "components", "body": "Quando o Jev não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em \"Viola a Restrição\" e \"Cumpre a Restrição\", e em \"Abrir Pendência de conflito\" e \"Não é conflito\". O app não sugere lado por meio do botão." },
+      { "name": "Regra das Três Vozes", "section": "components", "body": "A IA é sempre tracejada em cobalto. O Jev é sempre uma barra de distribuição, com a confiança em texto. O usuário é sempre tinta cheia. Uma sugestão aceita perde o tracejado. A única exceção da tinta é a Escolha no quadro finalizado, em cobalto cheio." }
+    ],
+    "dos": [
+      "Do: mostre o estado de uma Etapa com tinta (confirmada), cobalto (atual) ou papel (à frente), e repita o estado em texto visível ou para leitor de tela.",
+      "Do: use `Callout tone=\"ai\"` e `Badge variant=\"ai\"` em toda sugestão da IA, e `AiWorking` enquanto ela trabalha.",
+      "Do: mostre o julgamento do Jev com `DistributionBar`, informando em `yesIs` se o \"sim\" é boa ou má notícia.",
+      "Do: ponha primeiro na coluna o que bloqueia e, em seguida, o que `nextStep` pede.",
+      "Do: dê o mesmo peso (`outline`, `sm`) às respostas possíveis quando o Jev não tem certeza.",
+      "Do: reduza as lombadas à letra (4.5rem) quando o conteúdo precisar da largura, e mantenha o nome no `aria-label`.",
+      "Do: mantenha montados os painéis fechados, para não perder o que está nos campos.",
+      "Do: dê a toda animação nova um comportamento para `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "Don't: use borda tracejada em cobalto em algo que não veio da IA.",
+      "Don't: apresente como tinta cheia uma sugestão que o usuário ainda não confirmou.",
+      "Don't: esconda a confiança baixa nem troque a barra do Jev por um selo de certo ou errado.",
+      "Don't: indique estado só pela cor.",
+      "Don't: use texto menor que 14px nem trate `text-sm` como 14px.",
+      "Don't: ponha a grade de papel atrás do trabalho da coluna aberta.",
+      "Don't: acrescente sombra a cartões, botões ou colunas.",
+      "Don't: transforme o quadro numa pilha única de cartões nem num stepper decorativo."
+    ]
+  }
+}

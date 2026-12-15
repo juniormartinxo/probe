@@ -14,7 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 const kinds: { kind: ItemKind; title: string; hint: string; empty: string }[] = [
   {
@@ -47,12 +49,12 @@ export function ConstraintsAndPreferences({ process, onChange }: { process: Proc
   const itemsOf = (kind: ItemKind) => (kind === "constraint" ? process.constraints : process.preferences);
   if (!editable && process.constraints.length + process.preferences.length === 0) return null;
   return (
-    <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-2">
+    <div className="grid gap-x-10 gap-y-9 border-t pt-8 text-sm first:border-t-0 first:pt-0 md:grid-cols-2">
       {kinds.map(({ kind, title, hint, empty }) => (
-        <div key={kind} className="flex flex-col gap-2">
-          <div>
-            <p className="text-xs font-medium">{title}</p>
-            <p className="text-muted-foreground text-xs">{hint}</p>
+        <section key={kind} className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-2xl leading-tight font-bold">{title}</h3>
+            <p className="text-muted-foreground">{hint}</p>
           </div>
           <ItemList
             processId={process.id}
@@ -72,7 +74,7 @@ export function ConstraintsAndPreferences({ process, onChange }: { process: Proc
               onChange={onChange}
             />
           )}
-        </div>
+        </section>
       ))}
     </div>
   );
@@ -115,14 +117,14 @@ function ItemList({
     }
   }
 
-  if (items.length === 0) return <p className="text-muted-foreground text-sm">{empty}</p>;
+  if (items.length === 0) return <p className="text-muted-foreground">{empty}</p>;
   return (
-    <ul className="flex flex-col gap-1.5 text-sm">
+    <ul className="divide-y border-y">
       {items.map((item) => (
-        <li key={item.id} className="flex flex-wrap items-start gap-2">
-          <div className={item.withdrawnAt ? "text-muted-foreground line-through" : undefined}>
+        <li key={item.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3">
+          <div className={cn("min-w-0 flex-1", item.withdrawnAt ? "text-muted-foreground line-through" : "font-semibold")}>
             <span className="whitespace-pre-wrap">{item.statement}</span>
-            {itemDetails(item) && <span className="text-muted-foreground block text-xs">{itemDetails(item)}</span>}
+            {itemDetails(item) && <span className="text-muted-foreground block text-xs font-normal">{itemDetails(item)}</span>}
           </div>
           {item.withdrawnAt && <span className="text-muted-foreground text-xs">retirado</span>}
           <RevisionNote item={item} revisions={revisions} />
@@ -130,7 +132,7 @@ function ItemList({
             <Button
               variant="ghost"
               size="sm"
-              className="ml-auto h-7 text-xs"
+              className="-my-1.5 -mr-2"
               disabled={withdrawing !== undefined}
               onClick={() => withdraw(item)}
             >
@@ -194,8 +196,8 @@ function NewItem({ processId, kind, onChange }: { processId: string; kind: ItemK
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <Label htmlFor={id("statement")} className="text-xs font-normal">
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <Label htmlFor={id("statement")}>
         {kind === "constraint" ? "Nova Restrição" : "Nova Preferência"}
       </Label>
       <Input id={id("statement")} value={statement} disabled={saving} onChange={(event) => setStatement(event.target.value)} />
@@ -216,7 +218,7 @@ function NewItem({ processId, kind, onChange }: { processId: string; kind: ItemK
         />
       </div>
       {error && <p className="text-destructive text-xs">{error}</p>}
-      <Button type="submit" variant="outline" size="sm" className="self-end" disabled={saving || statement.trim() === ""}>
+      <Button type="submit" variant="outline" className="self-end" disabled={saving || statement.trim() === ""}>
         {saving ? "Registrando…" : "Registrar"}
       </Button>
     </form>
@@ -274,22 +276,20 @@ export function ConstraintRevisionForm({
   }
 
   return (
-    <details className="text-xs">
-      <summary className="cursor-pointer">Rever uma Restrição</summary>
-      <form onSubmit={submit} className="mt-2 flex flex-col gap-2">
+    <details>
+      <summary className="font-semibold">Rever uma Restrição</summary>
+      <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
         <p className="text-muted-foreground">
           As Confirmações de Etapa que já valiam com a Restrição passam pela Avaliação de impacto do Jev, e você revê as afetadas.
         </p>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${idPrefix}-constraint`} className="text-xs font-normal">
-            Restrição a retirar (fica no histórico)
-          </Label>
-          <select
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-constraint`}>Restrição a retirar (fica no histórico)</Label>
+          <NativeSelect
             id={`${idPrefix}-constraint`}
             value={constraintId}
             disabled={saving}
             onChange={(event) => setChosen(event.target.value)}
-            className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            className="w-full"
           >
             {constraints.map((item) => (
               <option key={item.id} value={item.id}>
@@ -297,23 +297,21 @@ export function ConstraintRevisionForm({
                 {itemDetails(item) ? ` (${itemDetails(item)})` : ""}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${idPrefix}-kind`} className="text-xs font-normal">
-            Substituir por
-          </Label>
-          <select
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-kind`}>Substituir por</Label>
+          <NativeSelect
             id={`${idPrefix}-kind`}
             value={kind}
             disabled={saving}
             onChange={(event) => setKind(event.target.value as ItemKind | "none")}
-            className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            className="w-full"
           >
             <option value="constraint">Uma Restrição revista</option>
             <option value="preference">Uma Preferência (deixa de ser inegociável)</option>
             <option value="none">Nada: só retirar</option>
-          </select>
+          </NativeSelect>
           {kind !== "none" && (
             <Input
               aria-label="O que a substituta diz"
@@ -324,15 +322,13 @@ export function ConstraintRevisionForm({
             />
           )}
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${idPrefix}-note`} className="text-xs font-normal">
-            Nota (opcional)
-          </Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-note`}>Nota (opcional)</Label>
           <Textarea id={`${idPrefix}-note`} value={note} rows={2} disabled={saving} onChange={(event) => setNote(event.target.value)} />
         </div>
         {error && <p className="text-destructive text-xs">{error}</p>}
         <div className="flex justify-end">
-          <Button type="submit" size="sm" disabled={saving || (kind !== "none" && statement.trim() === "")}>
+          <Button type="submit" disabled={saving || (kind !== "none" && statement.trim() === "")}>
             {saving ? "Revendo…" : "Rever a Restrição"}
           </Button>
         </div>

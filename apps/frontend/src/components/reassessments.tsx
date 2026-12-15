@@ -17,11 +17,14 @@ import {
   type ReassessmentStatus,
   type Stage,
 } from "@/api";
+import { DistributionBar } from "@/components/distribution-bar";
+import { StepSection } from "@/components/section";
 import { failureText } from "@/components/stage-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { anchors } from "@/process-progress";
 import { stageName } from "@/stages";
 
 const impactText: Record<AssessmentChoice, string> = {
@@ -52,15 +55,13 @@ export function confirmationName(confirmation: DependentConfirmation): string {
 export function Reassessments({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   if (process.reassessments.length === 0 && process.constraintReassessments.length === 0) return null;
   return (
-    <div className="border-destructive/40 flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      <div>
-        <p className="text-xs font-medium">O que precisa ser revisto</p>
-        <p className="text-muted-foreground text-xs">
-          Uma resposta mudou, ou uma Restrição foi revista, depois de sustentar uma Confirmação. O Jev avalia se a mudança a
-          afeta; quem decide é você. O resto continua valendo, e você pode seguir respondendo as outras Perguntas.
-        </p>
-      </div>
-      <ul className="flex flex-col gap-3">
+    <StepSection
+      id={anchors.reassessments}
+      attention
+      title="O que precisa ser revisto"
+      description="Uma resposta mudou, ou uma Restrição foi revista, depois de sustentar uma Confirmação. O Jev avalia se a mudança a afeta; quem decide é você. O resto continua valendo, e você pode seguir respondendo as outras Perguntas."
+    >
+      <ul className="flex flex-col gap-6">
         {process.reassessments.map((reassessment) => (
           <ReassessmentItem
             key={`${reassessment.newVersion.id}-${reassessment.confirmation.kind === "stage" ? reassessment.confirmation.stage : reassessment.confirmation.blockId}`}
@@ -78,7 +79,7 @@ export function Reassessments({ process, onChange }: { process: ProcessDetail; o
           />
         ))}
       </ul>
-    </div>
+    </StepSection>
   );
 }
 
@@ -201,12 +202,12 @@ function ImpactReview({
   const assess = () => act(retry, "Não foi possível pedir a Avaliação de impacto.");
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
+    <li className="border-signal-line flex flex-col gap-3 border-t pt-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{confirmationName(confirmation)}</span>
+        <h4 className="text-lg leading-tight font-bold">{confirmationName(confirmation)}</h4>
         {status === "pendency_open" && <Badge variant="destructive">Pendência de reavaliação</Badge>}
       </div>
-      <p className="text-xs">{children}</p>
+      <p className="max-w-[72ch]">{children}</p>
       {latest && <ImpactLine assessment={latest} />}
       {impactAssessments.length > 1 && (
         <details className="text-muted-foreground text-xs">
@@ -223,15 +224,15 @@ function ImpactReview({
 
       {status === "not_assessed" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-muted-foreground text-xs">O Jev ainda não avaliou o impacto desta mudança.</p>
+          <p>O Jev ainda não avaliou o impacto desta mudança.</p>
           <Button variant="outline" size="sm" disabled={saving} onClick={assess}>
             {saving ? "Avaliando…" : "Avaliar impacto"}
           </Button>
         </div>
       )}
       {(status === "assessment_failed" || status === "awaiting_decision") && (
-        <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-xs">
+        <div className="flex flex-col gap-3">
+          <p>
             {status === "assessment_failed"
               ? "Você pode tentar de novo ou decidir sem o Jev; a decisão fica registrada."
               : "O Jev não tem certeza. Decida se a mudança pede revisão desta Confirmação."}
@@ -245,7 +246,7 @@ function ImpactReview({
             <Button variant="outline" size="sm" disabled={saving} onClick={() => choose("open_pendency")}>
               Abrir Pendência
             </Button>
-            <Button size="sm" disabled={saving} onClick={() => choose("keep_confirmation")}>
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => choose("keep_confirmation")}>
               Manter a Confirmação
             </Button>
           </div>
@@ -269,26 +270,27 @@ function ImpactReview({
 }
 
 // Um julgamento do Jev como veio: a escolha, nos termos da Avaliação, a confiança e as probabilidades.
+// `yesIs` diz se o "sim" desta Avaliação é boa ou má notícia.
 export function JudgmentLine({
   choice,
   confidence,
-  probabilities: { yes, no, insufficient },
+  probabilities,
   texts,
+  yesIs,
 }: {
   choice: AssessmentChoice;
   confidence: number;
   probabilities: Record<AssessmentChoice, number>;
   texts: Record<AssessmentChoice, string>;
+  yesIs: "good" | "bad";
 }) {
   return (
-    <p className="text-xs">
-      <span className="text-muted-foreground">Jev: </span>
-      <span className="font-medium">{texts[choice]}</span> · confiança {percent(confidence)}
-      <span className="text-muted-foreground">
-        {" "}
-        · sim {percent(yes)} · não {percent(no)} · insuficiente {percent(insufficient)}
-      </span>
-    </p>
+    <div className="flex max-w-xl flex-col gap-2 text-sm">
+      <p>
+        Jev: <span className="font-semibold">{texts[choice]}</span> · confiança {percent(confidence)}
+      </p>
+      <DistributionBar probabilities={probabilities} yesIs={yesIs} />
+    </div>
   );
 }
 
@@ -303,9 +305,9 @@ export function FailedJudgment({
   fallback: string;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 text-xs">
-      <span>{failureReason ? failureText[failureReason] : fallback}</span>
-      {message && <span className="text-muted-foreground whitespace-pre-wrap">{message}</span>}
+    <div className="flex flex-col gap-1 text-sm">
+      <span className="font-semibold">{failureReason ? failureText[failureReason] : fallback}</span>
+      {message && <span className="text-muted-foreground text-xs whitespace-pre-wrap">{message}</span>}
     </div>
   );
 }
@@ -321,6 +323,7 @@ export function ImpactLine({ assessment }: { assessment: ImpactAssessment }) {
       confidence={assessment.confidence!}
       probabilities={assessment.probabilities!}
       texts={impactText}
+      yesIs="bad"
     />
   );
 }
@@ -350,8 +353,8 @@ function Reconfirmation({
   const [text, setText] = useState(synthesis ?? "");
   const id = `reconfirm-${processId}-${pendencyId}`;
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs">
+    <div className="flex flex-col gap-3">
+      <p className="max-w-[72ch]">
         {openedBy === "jev" ? "O Jev avaliou que a mudança afeta esta Confirmação." : "Você abriu esta Pendência."} Ela bloqueia a
         Confirmação da Etapa {stage} e das seguintes até você resolvê-la:{" "}
         {correctable
@@ -360,7 +363,7 @@ function Reconfirmation({
       </p>
       {synthesis !== null && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={id} className="text-xs font-normal">
+          <Label htmlFor={id}>
             Síntese do Bloco. Corrija o texto se a resposta nova pedir.
           </Label>
           <Textarea id={id} value={text} rows={3} disabled={saving} onChange={(event) => setText(event.target.value)} />
@@ -368,7 +371,6 @@ function Reconfirmation({
       )}
       <div className="flex justify-end">
         <Button
-          size="sm"
           disabled={saving || (synthesis !== null && text.trim() === "")}
           onClick={() => onReconfirm(synthesis !== null && text.trim() !== synthesis.trim() ? text : null)}
         >

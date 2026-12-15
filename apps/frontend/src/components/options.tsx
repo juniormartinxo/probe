@@ -20,13 +20,17 @@ import {
 } from "@/api";
 import { AttemptList } from "@/components/attempt-list";
 import { ConstraintRevisionForm } from "@/components/constraints-and-preferences";
+import { KeepWords } from "@/components/keep-words";
 import { NewAttempt } from "@/components/new-attempt";
 import { FailedJudgment, JudgmentLine } from "@/components/reassessments";
+import { AiWorking, Callout, StepSection } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { anchors } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
 
 const violationText: Record<AssessmentChoice, string> = {
@@ -90,39 +94,41 @@ export function Options({ process, onChange }: { process: ProcessDetail; onChang
   const noneViable =
     accepted.length > 0 && accepted.every((option) => option.viability === "inviable");
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      <div>
-        <p className="text-xs font-medium">Opções</p>
-        <p className="text-muted-foreground text-xs">
-          Caminhos concretos para o problema, inclusive eliminá-lo ou resolvê-lo à mão. Não é preciso ter uma Opção por Ponto:
-          um Ponto sem caminho sensato pode ser declarado inaplicável. Uma Opção que viola uma Restrição fica inviável.
-        </p>
-      </div>
-      {accepted.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Nenhuma Opção aceita ainda.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {accepted.map((option) => (
-            <AcceptedOption key={option.id} processId={process.id} option={option} editable={editable} onChange={onChange} />
-          ))}
-        </ul>
-      )}
-      {checks.map((check) => (
-        // Uma Revisão de Restrição depois da Etapa O também forma pares: decidi-los vale enquanto o Processo está aberto.
-        <UndecidedCheck key={check.id} processId={process.id} check={check} editable={process.status === "open"} onChange={onChange} />
-      ))}
-      {process.status === "open" && unchecked && <MissingPairs processId={process.id} onChange={onChange} />}
-      {editable && noneViable && <NoViableOption process={process} accepted={accepted} onChange={onChange} />}
+    <StepSection
+      id={anchors.options}
+      title="Opções"
+      description="Caminhos concretos para o problema, inclusive eliminá-lo ou resolvê-lo à mão. Não é preciso ter uma Opção por Ponto: um Ponto sem caminho sensato pode ser declarado inaplicável. Uma Opção que viola uma Restrição fica inviável."
+    >
       {suggested.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium">Sugestões da IA</p>
-          <ul className="flex flex-col gap-2">
+        <div id={anchors.suggestions} tabIndex={-1} className="flex scroll-mt-44 flex-col gap-3 outline-none">
+          <h4 className="text-xl leading-tight font-bold">Sugestões da IA</h4>
+          <ul className="flex flex-col gap-3">
             {suggested.map((option) => (
               <SuggestedOption key={option.id} processId={process.id} option={option} editable={editable} onChange={onChange} />
             ))}
           </ul>
         </div>
       )}
+      {suggested.length > 0 && accepted.length > 0 && <h4 className="text-xl leading-tight font-bold">Opções aceitas</h4>}
+      {accepted.length === 0 ? (
+        <p className="text-muted-foreground">Nenhuma Opção aceita ainda.</p>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {accepted.map((option) => (
+            <AcceptedOption key={option.id} processId={process.id} option={option} editable={editable} onChange={onChange} />
+          ))}
+        </ul>
+      )}
+      {(checks.length > 0 || unchecked) && (
+        <div id={anchors.viability} tabIndex={-1} className="flex scroll-mt-44 flex-col gap-3 outline-none">
+          {checks.map((check) => (
+            // Uma Revisão de Restrição depois da Etapa O também forma pares: decidi-los vale enquanto o Processo está aberto.
+            <UndecidedCheck key={check.id} processId={process.id} check={check} editable={process.status === "open"} onChange={onChange} />
+          ))}
+          {process.status === "open" && unchecked && <MissingPairs processId={process.id} onChange={onChange} />}
+        </div>
+      )}
+      {editable && noneViable && <NoViableOption process={process} accepted={accepted} onChange={onChange} />}
       {editable && <ProposalStatus processId={process.id} proposal={process.optionProposals.at(-1) ?? null} onChange={onChange} />}
       {editable && <NewOption processId={process.id} onChange={onChange} />}
       {discarded.length > 0 && (
@@ -137,7 +143,7 @@ export function Options({ process, onChange }: { process: ProcessDetail; onChang
           </ul>
         </details>
       )}
-    </div>
+    </StepSection>
   );
 }
 
@@ -146,12 +152,18 @@ function OptionText({ option }: { option: Option }) {
     option.suggestion !== null &&
     (option.suggestion.statement !== option.statement || option.suggestion.description !== option.description);
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="whitespace-pre-wrap">{option.statement}</span>
-      {option.description && <span className="text-muted-foreground text-xs whitespace-pre-wrap">{option.description}</span>}
-      <span className="flex flex-wrap gap-1">
+    <div className="flex flex-col gap-2">
+      <h5 className="font-display text-lg leading-tight font-bold whitespace-pre-wrap">
+        <KeepWords text={option.statement} />
+      </h5>
+      {option.description && (
+        <p className="max-w-[72ch] whitespace-pre-wrap">
+          <KeepWords text={option.description} />
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
         {option.stagePoints.map((point) => (
-          <Badge key={point.key} variant="outline" className="text-[10px]">
+          <Badge key={point.key} variant="secondary">
             {point.name}
           </Badge>
         ))}
@@ -160,7 +172,7 @@ function OptionText({ option }: { option: Option }) {
             {option.origin === "user" ? "Sua" : edited ? "Sugerida pela IA, editada por você" : "Sugerida pela IA"}
           </span>
         )}
-      </span>
+      </div>
       {edited && option.suggestion && (
         <span className="text-muted-foreground text-xs">Sugestão original: “{option.suggestion.statement}”</span>
       )}
@@ -181,30 +193,33 @@ function AcceptedOption({
 }) {
   const { saving, error, act } = useAction(onChange);
   return (
-    <li className="flex flex-col gap-1 rounded-md border p-3">
-      <div className="flex flex-wrap items-start gap-2">
-        <OptionText option={option} />
-        <div className="ml-auto flex items-center gap-1">
-          {option.viability && (
-            <Badge variant={option.viability === "inviable" ? "destructive" : option.viability === "viable" ? "secondary" : "outline"}>
-              {viabilityText[option.viability]}
-            </Badge>
-          )}
-          {editable && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              disabled={saving}
-              onClick={() => act(() => discardOption(processId, option.id), "Não foi possível descartar a Opção.")}
-            >
-              {saving ? "Descartando…" : "Descartar"}
-            </Button>
-          )}
-        </div>
+    <li
+      className={cn(
+        "flex flex-col gap-3 rounded-lg border p-5",
+        option.viability === "inviable" ? "border-signal-line bg-signal-soft" : "bg-white",
+      )}
+    >
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        {option.viability && (
+          <Badge variant={option.viability === "inviable" ? "destructive" : option.viability === "viable" ? "success" : "warning"}>
+            {viabilityText[option.viability]}
+          </Badge>
+        )}
+        {editable && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-mr-2 ml-auto"
+            disabled={saving}
+            onClick={() => act(() => discardOption(processId, option.id), "Não foi possível descartar a Opção.")}
+          >
+            {saving ? "Descartando…" : "Descartar"}
+          </Button>
+        )}
       </div>
+      <OptionText option={option} />
       {option.violations.length > 0 && (
-        <ul className="text-destructive text-xs">
+        <ul className="text-destructive">
           {option.violations.map((violation) => (
             <li key={violation.constraintId}>
               Viola a Restrição “{violation.statement}” ({violation.decidedBy === "jev" ? "segundo o Jev" : "segundo você"}).
@@ -246,32 +261,29 @@ function SuggestedOption({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-dashed p-3">
-      <div className="flex flex-wrap items-start gap-2">
-        <Badge variant="outline">Sugestão da IA</Badge>
-        {!editing && <OptionText option={option} />}
-      </div>
+    <li className="border-primary bg-cobalt-soft flex flex-col gap-3 rounded-lg border border-dashed p-5">
+      <Badge variant="ai">Sugestão da IA</Badge>
+      {!editing && <OptionText option={option} />}
       {editable && !editing && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="ghost"
-            size="sm"
             disabled={saving}
             onClick={() => act(() => discardOption(processId, option.id), "Não foi possível descartar a sugestão.")}
           >
             Descartar
           </Button>
-          <Button variant="outline" size="sm" disabled={saving} onClick={() => setEditing(true)}>
+          <Button variant="outline" disabled={saving} onClick={() => setEditing(true)}>
             Editar
           </Button>
-          <Button size="sm" disabled={saving} onClick={() => act(() => acceptOption(processId, option.id), "Não foi possível aceitar a Opção.")}>
+          <Button disabled={saving} onClick={() => act(() => acceptOption(processId, option.id), "Não foi possível aceitar a Opção.")}>
             {saving ? "Salvando…" : "Aceitar"}
           </Button>
         </div>
       )}
       {editing && (
         <form onSubmit={acceptEdited} className="flex flex-col gap-2">
-          <Label htmlFor={`option-statement-${option.id}`} className="text-xs font-normal">
+          <Label htmlFor={`option-statement-${option.id}`}>
             Opção
           </Label>
           <Input
@@ -280,7 +292,7 @@ function SuggestedOption({
             disabled={saving}
             onChange={(event) => setStatement(event.target.value)}
           />
-          <Label htmlFor={`option-description-${option.id}`} className="text-xs font-normal">
+          <Label htmlFor={`option-description-${option.id}`} className="mt-2">
             O que ela envolve (opcional)
           </Label>
           <Textarea
@@ -291,10 +303,10 @@ function SuggestedOption({
             onChange={(event) => setDescription(event.target.value)}
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(false)}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setEditing(false)}>
               Cancelar
             </Button>
-            <Button type="submit" size="sm" disabled={saving || statement.trim() === ""}>
+            <Button type="submit" disabled={saving || statement.trim() === ""}>
               {saving ? "Salvando…" : "Aceitar editada"}
             </Button>
           </div>
@@ -328,10 +340,10 @@ function UndecidedCheck({
   const retry = () => act(() => retryOptionAssessment(processId, check.id), "Não foi possível pedir a Avaliação ao Jev.");
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-3">
+    <Callout tone="waiting">
       {check.status === "not_assessed" && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-muted-foreground text-xs">O Jev ainda não avaliou se as Opções aceitas cumprem as Restrições.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>O Jev ainda não avaliou se as Opções aceitas cumprem as Restrições.</p>
           {editable && (
             <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
               {saving ? "Avaliando…" : "Avaliar"}
@@ -355,14 +367,14 @@ function UndecidedCheck({
         </div>
       )}
       {latest && (check.status === "assessment_failed" || check.status === "awaiting_decision") && (
-        <ul className="flex flex-col gap-3">
+        <ul className="divide-amber/30 flex flex-col divide-y">
           {pending.map((pair) => (
-            <li key={pair.id} className="flex flex-col gap-1.5">
-              <p className="text-xs">
+            <li key={pair.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+              <p className="font-semibold">
                 Opção “{pair.option.statement}” × Restrição “{pair.constraint.statement}”
               </p>
-              {pair.verdict && <JudgmentLine {...pair.verdict} texts={violationText} />}
-              <p className="text-muted-foreground text-xs">
+              {pair.verdict && <JudgmentLine {...pair.verdict} texts={violationText} yesIs="bad" />}
+              <p>
                 {pair.verdict ? "O Jev não tem certeza." : "Sem Avaliação do Jev."} Decida se a Opção viola a Restrição.
               </p>
               {editable && (
@@ -370,7 +382,7 @@ function UndecidedCheck({
                   <Button variant="outline" size="sm" disabled={saving} onClick={() => decide([pair.id], "violates")}>
                     Viola a Restrição
                   </Button>
-                  <Button size="sm" disabled={saving} onClick={() => decide([pair.id], "complies")}>
+                  <Button variant="outline" size="sm" disabled={saving} onClick={() => decide([pair.id], "complies")}>
                     Cumpre a Restrição
                   </Button>
                 </div>
@@ -379,8 +391,8 @@ function UndecidedCheck({
           ))}
         </ul>
       )}
-      {error && <p className="text-destructive text-xs">{error}</p>}
-    </div>
+      {error && <p className="text-destructive">{error}</p>}
+    </Callout>
   );
 }
 
@@ -388,8 +400,8 @@ function UndecidedCheck({
 function MissingPairs({ processId, onChange }: { processId: string; onChange: () => void }) {
   const { saving, error, act } = useAction(onChange);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-      <p className="text-muted-foreground text-xs">Alguma Opção aceita ainda não foi avaliada contra todas as Restrições em vigor.</p>
+    <Callout tone="waiting" className="flex-row flex-wrap items-center justify-between gap-4">
+      <p className="max-w-[56ch]">Alguma Opção aceita ainda não foi avaliada contra todas as Restrições em vigor.</p>
       <Button
         variant="outline"
         size="sm"
@@ -398,8 +410,8 @@ function MissingPairs({ processId, onChange }: { processId: string; onChange: ()
       >
         {saving ? "Avaliando…" : "Avaliar as Opções"}
       </Button>
-      {error && <p className="text-destructive w-full text-xs">{error}</p>}
-    </div>
+      {error && <p className="text-destructive w-full">{error}</p>}
+    </Callout>
   );
 }
 
@@ -408,16 +420,16 @@ function MissingPairs({ processId, onChange }: { processId: string; onChange: ()
 function NoViableOption({ process, accepted, onChange }: { process: ProcessDetail; accepted: Option[]; onChange: () => void }) {
   const constraints = process.constraints.filter((item) => item.withdrawnAt === null);
   return (
-    <div className="border-destructive/40 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-xs font-medium">Nenhuma Opção atende às Restrições</p>
-      <ul className="flex flex-col gap-1 text-xs">
+    <Callout tone="danger">
+      <h4 className="text-xl leading-tight font-bold">Nenhuma Opção atende às Restrições</h4>
+      <ul className="flex flex-col gap-1">
         {accepted.map((option) => (
           <li key={option.id}>
             “{option.statement}” viola {option.violations.map((violation) => `“${violation.statement}”`).join(", ")}.
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-xs">
+      <p className="max-w-[72ch]">
         A Etapa O só se confirma com uma Opção viável. Peça novas Opções à IA, acrescente uma sua ou reveja uma Restrição, se ela
         não for de fato inegociável.
       </p>
@@ -429,40 +441,39 @@ function NoViableOption({ process, accepted, onChange }: { process: ProcessDetai
           onChange={onChange}
         />
       )}
-    </div>
+    </Callout>
   );
 }
 
 function ProposalStatus({ processId, proposal, onChange }: { processId: string; proposal: OptionProposal | null; onChange: () => void }) {
   const { saving, error, act } = useAction(onChange);
   if (proposal?.status === "running") {
-    return <p className="text-muted-foreground rounded-md border p-3 text-sm">A IA está propondo Opções…</p>;
+    return <AiWorking>A IA está propondo Opções…</AiWorking>;
   }
   const last = proposal?.attempts.at(-1);
   return (
     <div className="flex flex-col gap-2">
       {proposal && proposal.status !== "completed" && last ? (
-        <div className="flex flex-col gap-2 rounded-md border p-3">
-          <p className="text-sm">{attemptProblem(last)}</p>
+        <Callout tone="waiting">
+          <p className="font-semibold">{attemptProblem(last)}</p>
           {last.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{last.message}</p>}
           <NewAttempt last={last} open={(cli) => newOptionProposalAttempt(processId, proposal.id, cli)} onChange={onChange} />
-        </div>
+        </Callout>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground text-xs">
+        <Callout tone="ai" className="flex-row flex-wrap items-center justify-between gap-4">
+          <p className="max-w-[56ch]">
             {proposal?.status === "completed" && proposal.optionIds.length === 0
               ? "A IA não encontrou outra Opção sensata na última proposta."
               : "A IA propõe Opções a partir do problema e das Restrições, sem inventar só para atingir uma quantidade."}
           </p>
           <Button
-            variant="outline"
-            size="sm"
+            variant={proposal ? "outline" : "default"}
             disabled={saving}
             onClick={() => act(() => requestOptionProposal(processId), "Não foi possível pedir Opções à IA.")}
           >
             {saving ? "Pedindo…" : proposal ? "Explorar novas Opções" : "Pedir Opções à IA"}
           </Button>
-        </div>
+        </Callout>
       )}
       {proposal && <AttemptList attempts={proposal.attempts} />}
       {error && <p className="text-destructive text-xs">{error}</p>}
@@ -488,8 +499,8 @@ function NewOption({ processId, onChange }: { processId: string; onChange: () =>
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <Label htmlFor={`new-option-${processId}`} className="text-xs font-normal">
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <Label htmlFor={`new-option-${processId}`}>
         Nova Opção sua
       </Label>
       <Input id={`new-option-${processId}`} value={statement} disabled={saving} onChange={(event) => setStatement(event.target.value)} />
@@ -501,7 +512,7 @@ function NewOption({ processId, onChange }: { processId: string; onChange: () =>
         onChange={(event) => setDescription(event.target.value)}
       />
       {error && <p className="text-destructive text-xs">{error}</p>}
-      <Button type="submit" variant="outline" size="sm" className="self-end" disabled={saving || statement.trim() === ""}>
+      <Button type="submit" variant="outline" className="self-end" disabled={saving || statement.trim() === ""}>
         {saving ? "Acrescentando…" : "Acrescentar"}
       </Button>
     </form>
