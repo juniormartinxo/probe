@@ -331,7 +331,7 @@ O próximo artefato após a revisão desta consolidação será o plano da prime
 ## 14. Referências e evidências consultadas
 
 - Conversa de definição do MVP, em 22/09/2026: fonte das decisões e revisões de escopo.
-- PDF local `C:/Users/junior/Desktop/diretórios/tlc/Aula; RFC Rápido - Tomando Decisões em Startups.pdf`: perguntas e etapas do PROBE, lido durante o brainstorming.
+- Material de aula sobre RFC rápido e tomada de decisões: perguntas e etapas do PROBE, lido durante o brainstorming.
 - [Jev — introdução](https://docs.typesafe.ai/introduction), [API](https://docs.typesafe.ai/api), [estado](https://docs.typesafe.ai/concepts/state), [primitivas](https://docs.typesafe.ai/primitives), [estrutura](https://docs.typesafe.ai/primitives/advanced), [confiança](https://docs.typesafe.ai/confidence), [SDK JavaScript](https://docs.typesafe.ai/sdk/javascript) e [agent skill](https://docs.typesafe.ai/agent-skill).
 - [shadcn — instalação](https://ui.shadcn.com/docs/installation) e [Questionnaire](https://ui.shadcn.com/docs/components/base/questionnaire).
 - [Vite — opções do servidor](https://vite.dev/config/server-options) e [Fastify](https://fastify.dev/).
