@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { anchors, nextStep } from "@/process-progress";
+import { anchors, currentBlockRequest, nextStep } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
 import { stagePointStatusText, stages } from "@/stages";
 
@@ -52,13 +52,15 @@ export function StageAttention({ process, onChange }: { process: ProcessDetail; 
 // `onChange` recarrega o Processo depois de cada ação.
 export function StageSection({ process, stage, onChange }: { process: ProcessDetail; stage: Stage; onChange: () => void }) {
   const current = stage === process.currentStage;
-  const blockRequest = current ? (process.blockRequests.at(-1) ?? null) : null;
+  const blockRequest = current ? currentBlockRequest(process) : null;
   const stageBlocks = process.blocks.filter((block) => block.stage === stage).toSorted((a, b) => a.number - b.number);
-  // Um Bloco novo cabe quando a última solicitação não trouxe Bloco (nova tentativa) ou quando todo
-  // Bloco da Etapa tem a síntese confirmada e ainda há Pontos abertos.
-  const pendingRequest = blockRequest !== null && blockRequest.status !== "completed";
-  const canAskNewBlock =
-    current && stageBlocks.every((block) => block.synthesis !== null) && process.openStagePoints.length > 0;
+  const generating = blockRequest?.status === "running";
+  const hasOpenPoints = process.openStagePoints.length > 0;
+  // Um Bloco novo só cabe enquanto há Pontos abertos: por uma nova tentativa, quando a última
+  // solicitação da Etapa não trouxe Bloco, ou por outra solicitação, quando todo Bloco da Etapa tem a
+  // síntese confirmada. Sem Ponto aberto, a solicitação que não trouxe Bloco fica como terminou.
+  const pendingRequest = blockRequest !== null && blockRequest.status !== "completed" && (generating || hasOpenPoints);
+  const canAskNewBlock = current && stageBlocks.every((block) => block.synthesis !== null) && hasOpenPoints;
 
   const points = <StagePoints key="points" processId={process.id} points={process.stagePoints} onChange={onChange} />;
   const work: Part = {
@@ -120,7 +122,7 @@ export function StageSection({ process, stage, onChange }: { process: ProcessDet
           <BlockRequestStatus
             processId={process.id}
             blockRequest={pendingRequest ? blockRequest : null}
-            first={process.blocks.length === 0}
+            first={stageBlocks.length === 0}
             onChange={onChange}
           />
         )}
@@ -128,7 +130,9 @@ export function StageSection({ process, stage, onChange }: { process: ProcessDet
       </div>
     ),
   };
-  const confirmation: Part | null = process.openStagePoints.length === 0 && !pendingRequest && !process.readyForFinalReview
+  // A Confirmação só espera o Bloco que a IA ainda está gerando; a solicitação que não trouxe Bloco não
+  // a segura.
+  const confirmation: Part | null = !hasOpenPoints && !generating && !process.readyForFinalReview
     ? {
         key: "confirmation",
         anchors: [anchors.confirmation],
@@ -139,7 +143,7 @@ export function StageSection({ process, stage, onChange }: { process: ProcessDet
   // O que o próximo passo pede vem primeiro; os Pontos, logo depois; o resto, na ordem da Etapa. As
   // chaves mantêm montado o que muda de lugar: nada do que está nos campos se perde.
   const parts = [work, ...blocks, request, confirmation].filter((part) => part !== null);
-  const target = blockRequest?.status === "running" ? anchors.request : nextStep(process)?.target;
+  const target = generating ? anchors.request : nextStep(process)?.target;
   const first = parts.find((part) => target !== undefined && part.anchors.includes(target));
   return (
     <>

@@ -351,6 +351,7 @@ const errorStatus = {
   pendency_resolved: 409,
   synthesis_not_applicable: 422,
   undecided_conflicts: 409,
+  block_attempt_in_progress: 409,
   conflict_check_not_found: 404,
   conflict_assessed: 409,
   conflict_pair_not_found: 404,

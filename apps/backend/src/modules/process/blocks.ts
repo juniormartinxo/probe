@@ -21,12 +21,14 @@ import { knownOptionOf, optionsOf } from "./options.ts";
 import { confirmedStagesOf } from "./stage-readiness.ts";
 import { askedQuestionOf, currentVersionsOf, stageQuestions } from "./stage-questions.ts";
 import { namedStagePoint, type StagePoint } from "./stage-points.ts";
-import type { Stage } from "./stage.ts";
+import { stages, type Stage } from "./stage.ts";
 import { synthesesOf, synthesisCorrectionsOf, synthesisInForce, type BlockSynthesisState } from "./syntheses.ts";
 
 // Solicitação à IA de um Bloco de Perguntas; `blockId` é o Bloco que a tentativa concluída gerou.
 export interface BlockRequest {
   id: string;
+  // A Etapa em que o Bloco foi pedido. A solicitação é dela: confirmada a Etapa, fica como terminou.
+  stage: Stage;
   status: AttemptStatus;
   blockId: string | null;
   attempts: Attempt[];
@@ -86,14 +88,17 @@ export type NewBlockAttemptError =
   | "block_request_not_found"
   | "attempt_in_progress"
   | "block_generated"
+  | "stage_not_current"
+  | "no_open_stage_points"
   | "cli_model_not_configured";
 
 export interface Blocks {
   // Pede à IA um Bloco novo para os Pontos abertos da Etapa atual, depois de confirmada a síntese de
   // cada Bloco anterior da Etapa.
   request(processId: string): Promise<{ ok: true; blockRequest: BlockRequest } | { ok: false; error: BlockRequestError }>;
-  // Nova tentativa da mesma solicitação, depois de uma tentativa que não trouxe Bloco. Sem `cli`, com
-  // a CLI da tentativa anterior; com ela, com a que o usuário escolheu.
+  // Nova tentativa da mesma solicitação, depois de uma tentativa que não trouxe Bloco, enquanto a Etapa
+  // dela é a atual e tem Ponto aberto. Sem `cli`, com a CLI da tentativa anterior; com ela, com a que
+  // o usuário escolheu.
   newAttempt(
     processId: string,
     blockRequestId: string,
@@ -195,10 +200,17 @@ async function lockOpenProcess(
 }
 
 // Grava o Bloco que a tentativa concluída trouxe, na ordem em que a IA formulou as Perguntas, com
-// cada reformulação ligada à Pergunta original.
+// cada reformulação ligada à Pergunta original, enquanto a Etapa para a qual foi pedido é a atual.
 const saveBlock =
   (processId: string, stage: Stage, questionIdsByRef: Map<string, string>): OnCompleted<GeneratedBlock> =>
   async (trx, attemptId, { questions }) => {
+    // Trava o Processo, como a Confirmação da Etapa, que espera a tentativa em andamento: um Bloco
+    // nunca entra numa Etapa que já não é a atual. Se ela mudou mesmo assim, nada é gravado e a
+    // tentativa termina interrompida, nunca concluída sem Bloco.
+    const process = await trx.selectFrom("processes").select("currentStage").where("id", "=", processId).forUpdate().executeTakeFirstOrThrow();
+    if (process.currentStage !== stage) {
+      throw new Error(`O Bloco foi pedido para a Etapa ${stage}, que já não é a atual (${process.currentStage}).`);
+    }
     const previous = await trx
       .selectFrom("blocks")
       .select((eb) => eb.fn.max("number").as("number"))
@@ -222,9 +234,41 @@ const saveBlock =
       .execute();
   };
 
-// As solicitações de Bloco do Processo, cada uma com o Bloco que trouxe, se trouxe.
+// A Etapa de cada solicitação de Bloco do Processo: a que era a atual quando a tentativa mais recente
+// abriu. As Etapas são confirmadas em ordem, e tentativa e Confirmação gravam o instante do comando com
+// o Processo travado: quantas Confirmações vieram antes da tentativa diz em que Etapa ela abriu. A
+// comparação fica no banco, que guarda os instantes com mais precisão do que um Date.
+async function requestStagesOf(db: Db, processId: string): Promise<Map<string, Stage>> {
+  const rows = await db
+    .selectFrom("aiRequests")
+    .select((eb) => [
+      "aiRequests.id",
+      eb
+        .selectFrom("stageConfirmations")
+        .select((confirmed) => confirmed.fn.countAll<string>().as("count"))
+        .where("stageConfirmations.processId", "=", processId)
+        .where(
+          "stageConfirmations.confirmedAt",
+          "<",
+          eb
+            .selectFrom("aiRequestAttempts")
+            .select((attempt) => attempt.fn.max("aiRequestAttempts.startedAt").as("startedAt"))
+            .whereRef("aiRequestAttempts.aiRequestId", "=", "aiRequests.id"),
+        )
+        .as("confirmedStages"),
+    ])
+    .where("aiRequests.processId", "=", processId)
+    .where("aiRequests.operation", "=", OPERATION)
+    .execute();
+  // E, a última, continua a atual depois de confirmada.
+  return new Map(rows.map((row) => [row.id, stages[Math.min(Number(row.confirmedStages), stages.length - 1)]!]));
+}
+
+// As solicitações de Bloco do Processo, cada uma com a Etapa em que foi pedida e o Bloco que trouxe,
+// se trouxe.
 async function blockRequestsOf(db: Db, processId: string): Promise<BlockRequest[]> {
   const requests = await listAiRequests<GeneratedBlock>(db, processId, OPERATION);
+  const requestStages = await requestStagesOf(db, processId);
   const generated = await db
     .selectFrom("blocks")
     .select(["id", "attemptId"])
@@ -232,10 +276,17 @@ async function blockRequestsOf(db: Db, processId: string): Promise<BlockRequest[
     .execute();
   return requests.map(({ id, status, attempts, result }) => ({
     id,
+    stage: requestStages.get(id)!,
     status,
     blockId: generated.find((block) => block.attemptId === result?.attemptId)?.id ?? null,
     attempts,
   }));
+}
+
+// Se a IA está gerando um Bloco do Processo. A Confirmação da Etapa espera a tentativa terminar: o
+// Bloco que ela trouxer é da Etapa em que foi pedido.
+export async function blockAttemptInProgress(db: Db, processId: string): Promise<boolean> {
+  return (await listAiRequests(db, processId, OPERATION)).some((request) => request.status === "running");
 }
 
 // O trabalho da Etapa atual, como o frontend o retoma: os Pontos, as solicitações de Bloco e os
@@ -380,9 +431,10 @@ export function blocks(deps: { db: Db; assistant: Assistant; runner: AiRequestRu
     async request(processId) {
       return startAttempt(processId, async (trx, prepared) => {
         if (!prepared) return { ok: false, error: "problem_statement_not_confirmed" } as const;
-        // Uma solicitação que ainda não trouxe Bloco segue com novas tentativas, não com outra solicitação.
-        const requests = await listAiRequests(trx, processId, OPERATION);
-        if (requests.some((request) => request.status !== "completed")) {
+        // Uma solicitação da Etapa que ainda não trouxe Bloco segue com novas tentativas, não com outra
+        // solicitação. A que ficou sem Bloco numa Etapa já confirmada não segura as Perguntas desta.
+        const requests = await blockRequestsOf(trx, processId);
+        if (requests.some((request) => request.stage === prepared.input.stage && request.status !== "completed")) {
           return { ok: false, error: "block_already_requested" } as const;
         }
         // Perguntas novas só depois de o usuário confirmar o que o Bloco anterior entendeu.
@@ -399,11 +451,15 @@ export function blocks(deps: { db: Db; assistant: Assistant; runner: AiRequestRu
 
     async newAttempt(processId, blockRequestId, cli) {
       return startAttempt(processId, async (trx, prepared) => {
-        const request = (await listAiRequests(trx, processId, OPERATION)).find(({ id }) => id === blockRequestId);
+        const request = (await blockRequestsOf(trx, processId)).find(({ id }) => id === blockRequestId);
         // Uma solicitação de Bloco só existe depois da Confirmação do enunciado: sem ela, não há o que tentar.
         if (!request || !prepared) return { ok: false, error: "block_request_not_found" } as const;
         if (request.status === "running") return { ok: false, error: "attempt_in_progress" } as const;
         if (request.status === "completed") return { ok: false, error: "block_generated" } as const;
+        // A solicitação é da Etapa em que foi pedida: uma tentativa agora geraria um Bloco de outra Etapa.
+        if (request.stage !== prepared.input.stage) return { ok: false, error: "stage_not_current" } as const;
+        // Toda Pergunta serve a um Ponto aberto: sem nenhum, a IA seria chamada para um Bloco recusado.
+        if (prepared.input.openStagePoints.length === 0) return { ok: false, error: "no_open_stage_points" } as const;
         return { ok: true, aiRequestId: request.id, prepared, cli: cli ?? request.attempts.at(-1)!.cli } as const;
       });
     },

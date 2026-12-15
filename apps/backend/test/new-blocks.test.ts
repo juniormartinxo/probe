@@ -121,6 +121,22 @@ describe("New Block", () => {
     expect(response.json()).toEqual({ error: "no_open_stage_points" });
   });
 
+  it("takes no new attempt once no Point of the Stage is open, so the AI is not called for a Block that would be refused", async () => {
+    const { id } = await processWithConfirmedBlock();
+    assistant.block.willRespond({ status: "timed_out" });
+    await api.requestBlock(id);
+    const failed = (await api.settledBlockRequest(id)).blockRequests[1];
+    expect(failed).toMatchObject({ stage: "P", status: "timed_out", blockId: null });
+    await api.declareInapplicable(id, "urgency", { justification: "Não há urgência; é melhoria contínua." });
+
+    const response = await api.inject({ method: "POST", url: `/api/processes/${id}/block-requests/${failed.id}/attempts` });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "no_open_stage_points" });
+    expect(assistant.block.attempts).toHaveLength(2);
+    expect((await api.getProcess(id)).blockRequests[1].attempts).toHaveLength(1);
+  });
+
   it("is synthesized with the earlier Blocks' answers, and its suggestion covers only what is still open", async () => {
     const { id, block } = await processWithConfirmedBlock();
     assistant.block.willRespond(completed(secondBlock));

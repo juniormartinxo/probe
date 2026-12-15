@@ -98,7 +98,9 @@ describe("Block", () => {
     });
     expect(assistant.block.attempts[0]!.context.model).toBe(TEST_MODEL);
     const [block] = process.blocks;
-    expect(process.blockRequests).toMatchObject([{ status: "completed", blockId: block.id, attempts: [{ number: 1, model: TEST_MODEL }] }]);
+    expect(process.blockRequests).toMatchObject([
+      { stage: "P", status: "completed", blockId: block.id, attempts: [{ number: 1, model: TEST_MODEL }] },
+    ]);
     expect(block).toMatchObject({ number: 1, stage: "P" });
     expect(block.questions).toEqual([
       {
@@ -292,6 +294,22 @@ describe("Block", () => {
     expect(process.blocks).toEqual([]);
     expect((await newBlockAttempt(id, process.blockRequests[0].id)).statusCode).toBe(202);
     expect((await settledBlockRequest(id)).blocks).toHaveLength(1);
+  });
+
+  it("that arrives when its Stage is no longer the current one is not saved, and the attempt ends interrupted", async () => {
+    assistant.block.willHold();
+    const id = await createProcess();
+    await confirmStatement(id);
+    await requestBlock(id);
+    await waitFor(() => assistant.block.attempts.length === 1);
+    // A Confirmação da Etapa espera a tentativa em andamento; aqui a Etapa muda direto no banco.
+    await testApp.db.updateTable("processes").set({ currentStage: "R" }).where("id", "=", id).execute();
+
+    assistant.block.attempts[0]!.respond(completed(defaultBlock));
+
+    const process = await settledBlockRequest(id);
+    expect(process.blockRequests).toMatchObject([{ status: "interrupted", blockId: null }]);
+    expect(process.blocks).toEqual([]);
   });
 
   it("shows as interrupted after the backend shuts down mid-attempt, with no Block", async () => {
