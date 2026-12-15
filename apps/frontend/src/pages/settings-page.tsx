@@ -15,6 +15,7 @@ import {
 } from "@/api";
 import { AssessorCard } from "@/components/assessor-card";
 import { TopBar } from "@/components/app-shell";
+import { LoadError } from "@/components/load-error";
 import { AiWorking, Callout } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,18 +29,20 @@ import { attemptProblem, cliName, usageSummary } from "@/refinement";
 export function SettingsPage() {
   const [saved, setSaved] = useState<Settings>();
   const [catalogs, setCatalogs] = useState<ModelCatalogs>();
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState(false);
 
   // Abrir a página só lê o que está salvo; nenhuma CLI é chamada aqui.
-  useEffect(() => {
+  function load() {
+    setLoadError(false);
     Promise.all([getSettings(), getModelCatalogs()]).then(
       ([settings, modelCatalogs]) => {
         setSaved(settings);
         setCatalogs(modelCatalogs);
       },
-      () => setLoadError("Não foi possível carregar a configuração."),
+      () => setLoadError(true),
     );
-  }, []);
+  }
+  useEffect(load, []);
 
   return (
     <>
@@ -52,11 +55,7 @@ export function SettingsPage() {
               A credencial do executor e as dos avaliadores ficam no ambiente do backend e não aparecem aqui.
             </p>
           </header>
-          {loadError && (
-            <p role="alert" className="text-destructive">
-              {loadError}
-            </p>
-          )}
+          {loadError && <LoadError onRetry={load}>Não foi possível carregar a configuração.</LoadError>}
           {!loadError && (saved === undefined || catalogs === undefined) && (
             <>
               <p role="status" className="sr-only">

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowDownIcon, DownloadIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowDownIcon, DownloadIcon, TriangleAlertIcon } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   ApiError,
@@ -17,6 +17,7 @@ import {
 import { SettingsLink, TopBar } from "@/components/app-shell";
 import { DecisionBoard } from "@/components/decision-board";
 import { FinalReviewSection } from "@/components/final-review";
+import { LoadError } from "@/components/load-error";
 import { ProblemStatementSection } from "@/components/problem-statement-section";
 import { describeAnswer } from "@/components/questionnaire";
 import { DecisionSummaryContent, ReportView } from "@/components/report-view";
@@ -33,34 +34,60 @@ import { formatDate } from "@/lib/format";
 import { derivationText, statusName } from "@/stages";
 
 const POLL_INTERVAL_MS = 1_500;
+// Com a atualização falhando, a página tenta de novo sozinha, mais devagar.
+const RETRY_INTERVAL_MS = 10_000;
 
 type State =
   | { kind: "loading" }
-  | { kind: "loaded"; process: ProcessDetail }
+  // `stale`: a última atualização falhou, e a tela pode não mostrar o estado atual do Processo.
+  | { kind: "loaded"; process: ProcessDetail; stale: boolean }
   | { kind: "not-found" }
   | { kind: "error" };
 
+// Outro Processo é outra página: a troca de `:id` começa do zero, sem nada do Processo anterior.
 export function ProcessPage() {
   const { id = "" } = useParams();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  return <ProcessView key={id} id={id} />;
+}
 
-  const load = useCallback(
-    () =>
-      getProcess(id).then(
-        (process) => setState({ kind: "loaded", process }),
-        (error: unknown) =>
-          // Uma recarga que falha não esconde o Processo já carregado (nem o que está nos campos).
-          setState((current) =>
-            current.kind === "loaded" ? current : { kind: error instanceof ApiError && error.status === 404 ? "not-found" : "error" },
-          ),
-      ),
-    [id],
-  );
+function ProcessView({ id }: { id: string }) {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  // Cargas se cruzam (o polling, a recarga depois de uma ação): cada uma leva o seu número de ordem, e
+  // uma resposta só vale se for mais nova que a última aplicada. A que chega atrasada é descartada.
+  const requests = useRef({ issued: 0, applied: 0 });
+
+  const load = useCallback(() => {
+    const request = ++requests.current.issued;
+    const apply = (next: (current: State) => State) => {
+      if (request <= requests.current.applied) return;
+      requests.current.applied = request;
+      setState(next);
+    };
+    return getProcess(id).then(
+      (process) => apply(() => ({ kind: "loaded", process, stale: false })),
+      (error: unknown) =>
+        // Uma recarga que falha não esconde o Processo já carregado (nem o que está nos campos): só avisa.
+        apply((current) =>
+          current.kind === "loaded"
+            ? { ...current, stale: true }
+            : { kind: error instanceof ApiError && error.status === 404 ? "not-found" : "error" },
+        ),
+    );
+  }, [id]);
 
   useEffect(() => {
+    const pending = requests.current;
+    load();
+    // Ao sair da página, as respostas ainda em voo não valem mais.
+    return () => {
+      pending.applied = pending.issued;
+    };
+  }, [load]);
+
+  const retry = () => {
     setState({ kind: "loading" });
     load();
-  }, [load]);
+  };
 
   // Enquanto a IA trabalha, o Processo é recarregado até a tentativa terminar.
   const running =
@@ -71,11 +98,22 @@ export function ProcessPage() {
       state.process.optionProposals.at(-1)?.status === "running" ||
       state.process.recommendations.at(-1)?.status === "running" ||
       state.process.pendencies.some((pendency) => pendency.conflict?.resolutionQuestion?.status === "running"));
+  const stale = state.kind === "loaded" && state.stale;
+  const polling = running || stale;
+  // Cada recarga espera a resposta da anterior: com o backend lento, os pedidos não se empilham.
   useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(load, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [running, load]);
+    if (!polling) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(() => load().then(() => active && schedule()), stale ? RETRY_INTERVAL_MS : POLL_INTERVAL_MS);
+    };
+    schedule();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [polling, stale, load]);
 
   const process = state.kind === "loaded" ? state.process : null;
   return (
@@ -86,16 +124,46 @@ export function ProcessPage() {
       </TopBar>
       <main>
         {state.kind === "loading" && <LoadingColumns />}
-        {state.kind === "not-found" && <p className="px-4 py-10 text-lg sm:px-6">Processo não encontrado.</p>}
+        {state.kind === "not-found" && (
+          <div className="flex flex-col items-start gap-3 px-4 py-10 sm:px-6">
+            <p className="text-lg">Processo não encontrado.</p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/">Ver os Processos</Link>
+            </Button>
+          </div>
+        )}
         {state.kind === "error" && (
-          <p role="alert" className="text-destructive px-4 py-10 text-lg sm:px-6">
+          <LoadError className="px-4 py-10 text-lg sm:px-6" onRetry={retry}>
             Não foi possível carregar o Processo.
-          </p>
+          </LoadError>
         )}
         {process &&
           (process.status === "finalized" ? <FinalizedReport process={process} /> : <OpenProcess process={process} onChange={load} />)}
+        {stale && <StaleNotice onRetry={load} />}
       </main>
     </>
+  );
+}
+
+// A atualização falhou com o Processo na tela: o aviso fica à vista em qualquer ponto da página, sem
+// tirar nada do lugar.
+function StaleNotice({ onRetry }: { onRetry: () => Promise<unknown> }) {
+  const [retrying, setRetrying] = useState(false);
+  const retry = () => {
+    setRetrying(true);
+    onRetry().then(() => setRetrying(false));
+  };
+  return (
+    <div className="border-amber/50 bg-amber-soft sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-sm sm:px-6">
+      <TriangleAlertIcon aria-hidden className="text-amber-ink size-5 shrink-0" />
+      <p role="alert" className="min-w-0 flex-1 basis-64">
+        <span className="font-semibold">Não foi possível atualizar o Processo.</span> A tela pode estar desatualizada; o que você escreveu
+        continua nos campos.
+      </p>
+      <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>
+        {retrying ? "Atualizando…" : "Tentar de novo"}
+      </Button>
+    </div>
   );
 }
 
@@ -141,6 +209,8 @@ function DerivedFrom({ process }: { process: ProcessDetail }) {
 function FinalizedReport({ process }: { process: ProcessDetail }) {
   const processId = process.id;
   const [finalization, setFinalization] = useState<Finalization | "error">();
+  // Cada "tentar de novo" é uma carga nova.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     getFinalization(processId).then(
@@ -150,13 +220,17 @@ function FinalizedReport({ process }: { process: ProcessDetail }) {
     return () => {
       current = false;
     };
-  }, [processId]);
+  }, [processId, attempt]);
   if (finalization === undefined) return <LoadingColumns />;
   if (finalization === "error") {
+    const retry = () => {
+      setFinalization(undefined);
+      setAttempt((current) => current + 1);
+    };
     return (
-      <p role="alert" className="text-destructive px-4 py-10 text-lg sm:px-6">
+      <LoadError className="px-4 py-10 text-lg sm:px-6" onRetry={retry}>
         Não foi possível carregar o relatório.
-      </p>
+      </LoadError>
     );
   }
   return (

@@ -303,7 +303,7 @@ A Matriz qualitativa mostra uma borda esmaecida à direita enquanto há coluna e
 
 ## Shapes
 
-Cantos discretos: 5px em Badges e blocos P·R·O·B·E, 7px em botões e campos, 8px em cartões e avisos. A caixa de seleção usa 4px. As colunas, os cabeçalhos e a faixa da IA trabalhando têm canto reto. Círculo completo só no botão de rádio, na barra do avaliador e nos pontos de aviso.
+Cantos discretos: 5px em Badges e blocos P·R·O·B·E, 7px em botões e campos, 8px em cartões e avisos. A caixa de seleção usa 4px. As colunas, os cabeçalhos, a faixa da IA trabalhando e a faixa da atualização que falhou têm canto reto. Círculo completo só no botão de rádio, na barra do avaliador e nos pontos de aviso.
 
 Bordas sólidas têm 1px. O tracejado em cobalto é reservado à IA. A grade de papel (`bg-grid-paper`) tem linhas de 1px em tinta a 4%, a cada 28px. Ela marca as Etapas à frente e o fundo das páginas de Processos e Configuração. Não vai atrás do trabalho da coluna aberta.
 
@@ -335,6 +335,8 @@ Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço inter
 - **Cartão (`Card`):** folha com borda, 8px de raio e 24px por dentro, com a ação no rodapé, à direita. Só na Configuração.
 - **Processo na lista:** folha com borda e 20px por dentro; no hover a borda vira tinta.
 - **Carregamento:** `Skeleton` no formato do que vem, com um texto de estado para leitor de tela.
+- **Carga que falhou (`LoadError`):** no lugar do que viria, a mensagem em vermelho de texto e, abaixo, o botão "Tentar de novo" (`outline`, `sm`). Vale para a lista de Processos, o Processo, o relatório e a Configuração.
+- **Atualização que falhou (`StaleNotice`):** faixa em âmbar claro, com linha de âmbar no topo e canto reto, presa ao rodapé da janela na página do Processo. Aparece quando uma recarga falha com o Processo já na tela; o Processo e o que está nos campos ficam como estão. Traz o ícone de alerta, a frase "Não foi possível atualizar o Processo. A tela pode estar desatualizada; o que você escreveu continua nos campos." e o botão "Tentar de novo" (`outline`, `sm`). A página tenta de novo sozinha a cada 10 segundos, e a faixa some quando a atualização volta.
 
 ### Inputs / Fields
 - **Style:** fundo branco, borda de campo, 7px de raio, 40px de altura, texto de 17px. A área de texto cresce com o conteúdo.
@@ -349,6 +351,11 @@ Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço inter
 - **Blocos P·R·O·B·E (`StageTiles`):** quadrados de 32px com a letra, na lista de Processos. Seguem a Regra do Estado da Etapa.
 - **Faixa estreita:** cinco botões de 44px. A coluna aberta ganha um anel em tinta; uma Etapa que pede revisão ganha um ponto em sinal.
 - **Perguntas do Bloco:** botões numerados de 40px. Cobalto é a atual, tinta é a respondida e folha é a que falta. Rascunho não salvo tem um ponto âmbar.
+
+### Páginas de erro
+Duas páginas no formato da Configuração: a barra do topo, a grade de papel e uma coluna de até 48rem com o título em Headline, uma frase e as ações.
+- **Rota desconhecida:** "Página não encontrada", com o botão principal "Ver os Processos".
+- **Erro ao desenhar a página:** "Não foi possível mostrar esta página", com o botão principal "Recarregar a página" e "Ver os Processos" em `ghost`. Entra no lugar da tela que falhou; trocar de endereço tenta desenhar de novo.
 
 ### Lombada e coluna aberta
 A lombada é um botão. Ao abrir, troca de lugar com o painel da mesma Etapa, e os dois compartilham o nome da transição. A Etapa à frente fica desabilitada e diz quando abre ("Abre depois da Etapa O"). Se já tem Respostas herdadas, pode ser aberta. A Etapa confirmada que precisa ser revista mostra "Pede revisão"; na lombada estreita, só o ícone, com o texto para leitor de tela.

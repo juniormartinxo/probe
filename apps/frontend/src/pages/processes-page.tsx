@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { createProcess, listProcesses, requestRefinement, type ListedProcess } from "@/api";
 import { SettingsLink, StageTiles, TopBar } from "@/components/app-shell";
+import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,11 +17,13 @@ export function ProcessesPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string>();
   const [processes, setProcesses] = useState<ListedProcess[]>();
-  const [listError, setListError] = useState<string>();
+  const [listError, setListError] = useState(false);
 
-  useEffect(() => {
-    listProcesses().then(setProcesses, () => setListError("Não foi possível carregar os Processos."));
-  }, []);
+  function loadProcesses() {
+    setListError(false);
+    listProcesses().then(setProcesses, () => setListError(true));
+  }
+  useEffect(loadProcesses, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -83,9 +86,9 @@ export function ProcessesPage() {
         <section className="bg-grid-paper min-w-0 flex-1 px-4 py-8 sm:px-8 lg:min-h-[calc(100svh-4rem)] lg:px-10 lg:py-10">
           <h2 className="text-3xl leading-none font-bold">Processos</h2>
           {listError && (
-            <p role="alert" className="text-destructive mt-5">
-              {listError}
-            </p>
+            <LoadError className="mt-5" onRetry={loadProcesses}>
+              Não foi possível carregar os Processos.
+            </LoadError>
           )}
           {processes === undefined && !listError && (
             <div className="mt-6 flex flex-col gap-3">
