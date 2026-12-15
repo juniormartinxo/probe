@@ -57,7 +57,7 @@ export async function chosenOptionsOf(db: Db, processId: string): Promise<Chosen
   }));
 }
 
-// A Escolha em vigor como a IA e o Jev a recebem na Etapa E: a Opção escolhida, com a descrição, e os
+// A Escolha em vigor como a IA e o avaliador a recebem na Etapa E: a Opção escolhida, com a descrição, e os
 // descartes; null enquanto não há Escolha.
 export async function choiceInForceOf(db: Db, processId: string): Promise<{ id: string; choice: AssessedChoice } | null> {
   const chosen = (await chosenOptionsOf(db, processId)).at(-1);

@@ -38,7 +38,7 @@ const CONSTRAINT_CRITERIA: Record<AssessmentChoice, string> = {
 
 export const CONSTRAINT_IMPACT_RUBRIC_REVISION = revisionOf({ instruction: CONSTRAINT_INSTRUCTION, criteria: CONSTRAINT_CRITERIA });
 
-// Abaixo desta confiança, o julgamento do Jev não decide sozinho: o usuário vê a Avaliação e decide se
+// Abaixo desta confiança, o julgamento do avaliador não decide sozinho: o usuário vê a Avaliação e decide se
 // abre a Pendência. Não esconde nada; a Avaliação é exibida como veio. O valor tem apoio empírico, sem
 // calibração: nos testes reais da One Model Arena (09/10/2026, jev-1.13.0, 314 respostas com gabarito,
 // perguntas de outro tipo), as 299 com confiança ≥ 0,7 acertaram, e abaixo disso foram 10 acertos em 15.

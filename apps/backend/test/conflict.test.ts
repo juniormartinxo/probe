@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedBlock, GeneratedSynthesis } from "../src/modules/ai/assistant.ts";
 import { FakeAssistant, completed, defaultResolutionQuestion } from "./support/fake-assistant.ts";
-import { FakeAssessor, JEV_MODEL, conflictOutcome, impactOutcome, verdict } from "./support/fake-assessor.ts";
+import { FakeAssessor, ASSESSOR_MODEL, conflictOutcome, impactOutcome, verdict } from "./support/fake-assessor.ts";
 import { processApi, statement } from "./support/process-api.ts";
 import { createTestApp, resetDatabase, waitFor, type TestApp } from "./support/test-app.ts";
 
@@ -96,7 +96,7 @@ const register = (id: string, kind: "constraints" | "preferences", statement: st
   api.inject({ method: "POST", url: `/api/processes/${id}/${kind}`, payload: { statement } });
 
 describe("Confirming a block synthesis", () => {
-  it("has the Jev assess conflict between the Block's answers and the relevant confirmed ones, with the context", async () => {
+  it("has the assessor assess conflict between the Block's answers and the relevant confirmed ones, with the context", async () => {
     const { id, blockP, block } = await confirmStageRBlock({
       before: async (processId) => {
         await register(processId, "preferences", "Manter o GitHub Actions");
@@ -134,7 +134,7 @@ describe("Confirming a block synthesis", () => {
       { status: "decided" },
       {
         status: "decided",
-        assessments: [{ status: "completed", requestedModel: JEV_MODEL, jevModel: JEV_MODEL, rubricRevision: expect.stringMatching(/^sha256:/) }],
+        assessments: [{ status: "completed", requestedModel: ASSESSOR_MODEL, assessorModel: ASSESSOR_MODEL, rubricRevision: expect.stringMatching(/^sha256:/) }],
       },
     ]);
     expect(process.conflictChecks[1].pairs).toHaveLength(7);
@@ -143,7 +143,7 @@ describe("Confirming a block synthesis", () => {
   });
 });
 
-// O Jev vê conflito, com confiança, entre o prazo e a integração; nos outros pares, nenhum.
+// O avaliador vê conflito, com confiança, entre o prazo e a integração; nos outros pares, nenhum.
 const deadlineVersusIntegration = (confidence = 0.92) =>
   conflictOutcome((pair) => (isDeadlineAndIntegration(pair) ? verdict("yes", confidence) : undefined));
 
@@ -180,7 +180,7 @@ describe("Conflict `yes`", () => {
           checkId: check.id,
           pairId: conflicting.id,
           answers: [answerOf(deadlineQuestion, 1, deadline), answerOf(integrationQuestion, 2, integration)],
-          openedBy: "jev",
+          openedBy: "assessor",
           conflictAssessment: check.assessments[0],
           resolutionQuestion: expect.objectContaining({ id: expect.any(String) }),
           clarification: null,
@@ -401,7 +401,7 @@ describe("Resolving the Pendency of conflict", () => {
   });
 });
 
-const unavailable = { status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." } as const;
+const unavailable = { status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." } as const;
 
 const decide = (id: string, checkId: string, payload: Record<string, unknown>) =>
   api.inject({ method: "POST", url: `/api/processes/${id}/conflict-checks/${checkId}/decision`, payload });
@@ -496,14 +496,14 @@ describe("An uncertain conflict result", () => {
   });
 });
 
-describe("Jev unavailable for the conflict", () => {
+describe("assessor unavailable for the conflict", () => {
   it("is recorded, and the user can try again", async () => {
     assessor.willAssessConflicts(conflictOutcome(), unavailable, deadlineVersusIntegration());
     const { id } = await confirmStageRBlock();
     const check = (await api.getProcess(id)).conflictChecks.at(-1);
     expect(check).toMatchObject({
       status: "assessment_failed",
-      assessments: [{ status: "failed", jevModel: null, failureReason: "jev_unavailable", message: unavailable.message, verdicts: [] }],
+      assessments: [{ status: "failed", assessorModel: null, failureReason: "assessor_unavailable", message: unavailable.message, verdicts: [] }],
     });
     expect((await confirmStageR(id)).json()).toEqual({ error: "undecided_conflicts" });
 
@@ -512,7 +512,7 @@ describe("Jev unavailable for the conflict", () => {
 
     expect(retried.statusCode).toBe(201);
     expect(retried.json().conflictCheck).toMatchObject({ status: "decided", assessments: [{ status: "failed" }, { status: "completed" }] });
-    expect((await api.getProcess(id)).pendencies).toMatchObject([{ reason: "conflict", conflict: { openedBy: "jev" } }]);
+    expect((await api.getProcess(id)).pendencies).toMatchObject([{ reason: "conflict", conflict: { openedBy: "assessor" } }]);
     expect(again.statusCode).toBe(409);
     expect(again.json()).toEqual({ error: "conflict_assessed" });
   });
@@ -543,7 +543,7 @@ describe("Jev unavailable for the conflict", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().pendencies).toMatchObject([
-      { conflict: { pairId: pair.id, openedBy: "user", conflictAssessment: { status: "failed", failureReason: "jev_unavailable" } } },
+      { conflict: { pairId: pair.id, openedBy: "user", conflictAssessment: { status: "failed", failureReason: "assessor_unavailable" } } },
     ]);
     // Os outros pares continuam à espera de decisão.
     expect((await api.getProcess(id)).conflictChecks.at(-1).status).toBe("assessment_failed");
@@ -565,7 +565,7 @@ describe("Jev unavailable for the conflict", () => {
     expect(block.synthesis).not.toBeNull();
     expect((await api.getProcess(id)).conflictChecks.at(-1)).toMatchObject({
       status: "assessment_failed",
-      assessments: [{ failureReason: "jev_error", message: "conexão recusada" }],
+      assessments: [{ failureReason: "assessor_error", message: "conexão recusada" }],
     });
   });
 });
@@ -703,7 +703,7 @@ describe("A new Version that a Confirmation comes to hold", () => {
   });
 
   it("held after a new try of the impact Assessment has its conflict assessed", async () => {
-    assessor.willAssessImpact({ status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." });
+    assessor.willAssessImpact({ status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." });
     const { id, block, version } = await changeIntegration();
     expect(assessor.conflictInputs).toHaveLength(2);
 
@@ -768,7 +768,7 @@ describe("A Constraint revision after Stage R", () => {
       payload: { confirmation: { kind: "stage", stage: "R" }, ...payload },
     });
 
-  it("resolves the Pendency of conflict, and the Jev reassesses the Stage Confirmation that held the Constraint", async () => {
+  it("resolves the Pendency of conflict, and the assessor reassesses the Stage Confirmation that held the Constraint", async () => {
     const { id, constraintId, pendency } = await conflictInStageO();
     assessor.willAssessConstraintImpact(impactOutcome("yes"));
 
@@ -826,7 +826,7 @@ describe("A Constraint revision after Stage R", () => {
         previousAnswerVersionId: null,
         constraintRevisionId: revision.id,
         confirmation: { kind: "stage", stage: "R" },
-        openedBy: "jev",
+        openedBy: "assessor",
         impactAssessment: reassessment.impactAssessments[0],
       },
       conflict: null,
@@ -855,7 +855,7 @@ describe("A Constraint revision after Stage R", () => {
     expect((await confirmStageO(id)).statusCode).toBe(201);
   });
 
-  it("with the Jev unavailable and then uncertain, holds the Stage Confirmation until the user keeps it", async () => {
+  it("with the assessor unavailable and then uncertain, holds the Stage Confirmation until the user keeps it", async () => {
     const { id, constraintId, pendency } = await conflictInStageO();
     assessor.willAssessConstraintImpact(unavailable, impactOutcome("yes", 0.5));
 
@@ -919,7 +919,7 @@ describe("A Constraint revision after Stage R", () => {
     expect((await confirmStageO(id)).statusCode).toBe(201);
   });
 
-  it("lets the user open the Pendency of reassessment when the Jev is uncertain", async () => {
+  it("lets the user open the Pendency of reassessment when the assessor is uncertain", async () => {
     const { id, constraintId, pendency } = await conflictInStageO();
     assessor.willAssessConstraintImpact(impactOutcome("no", 0.55));
     const revisionId = (await revise(id, pendency.id, constraintId)).json().pendency.conflict.constraintRevision.id;
@@ -948,7 +948,7 @@ describe("A clarification of the user", () => {
     const text = "Há uma alternativa provisória: publicar pelo registro atual até a nova API ficar pronta.";
     expect((await clarify(id, pendency.id, { clarification: text })).statusCode).toBe(200);
 
-    // A integração muda e volta a conflitar com o prazo: o Jev e a IA recebem o esclarecimento.
+    // A integração muda e volta a conflitar com o prazo: o avaliador e a IA recebem o esclarecimento.
     assessor.willAssessConflicts(deadlineVersusIntegration());
     const question = block.questions[1];
     const changed = "Depende da nova API de artefatos, prevista para daqui a seis semanas.";

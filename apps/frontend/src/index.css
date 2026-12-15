@@ -7,7 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Identidade do PROBE, a mesma do site de apresentação: papel milimetrado, tinta e cobalto. As três
-   vozes têm forma própria: a IA é tracejada em cobalto, o Jev é a barra de distribuição e o que o
+   vozes têm forma própria: a IA é tracejada em cobalto, o avaliador é a barra de distribuição e o que o
    usuário confirmou é tinta cheia. */
 @theme inline {
   --font-sans: "Sofia Sans Variable", ui-sans-serif, system-ui, sans-serif;

@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../../db/database.ts";
-import type { Assessor, ImpactedConfirmation, ImpactInput } from "../assessments/assessor.ts";
+import type { ActiveAssessor, Assessor, ImpactedConfirmation, ImpactInput } from "../assessments/assessor.ts";
 import {
   confirmationColumnsOf,
   confirmationKey,
@@ -22,12 +22,12 @@ import { findStagePoint, stagePointsOf, type StagePoint } from "./stage-points.t
 import type { Stage } from "./stage.ts";
 import { synthesisCorrectionsOf, synthesisInForce } from "./syntheses.ts";
 
-// Por que uma Confirmação passou a sustentar uma Versão nova: sem impacto, segundo o Jev; mantida pelo
-// usuário, quando o Jev não teve certeza ou não respondeu; ou reconfirmada, resolvendo a Pendência.
+// Por que uma Confirmação passou a sustentar uma Versão nova: sem impacto, segundo o avaliador; mantida pelo
+// usuário, quando o avaliador não teve certeza ou não respondeu; ou reconfirmada, resolvendo a Pendência.
 export type ConfirmationBasis = "no_impact" | "kept" | "reconfirmed";
 
-// Em que pé está a reavaliação: o Jev ainda não avaliou o impacto (a chamada se perdeu), a Avaliação
-// falhou, o Jev não teve certeza e o usuário decide, ou a Pendência de reavaliação está aberta.
+// Em que pé está a reavaliação: o avaliador ainda não avaliou o impacto (a chamada se perdeu), a Avaliação
+// falhou, o avaliador não teve certeza e o usuário decide, ou a Pendência de reavaliação está aberta.
 export type ReassessmentStatus = "not_assessed" | "assessment_failed" | "awaiting_decision" | "pendency_open";
 
 // Com a Pendência aberta, ou pela última Avaliação de impacto, se houver.
@@ -68,7 +68,7 @@ export type ReconfirmationError =
   | "pendency_resolved"
   | "synthesis_not_applicable";
 
-// O que o usuário decide quando o Jev não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
+// O que o usuário decide quando o avaliador não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
 export interface ImpactDecision {
   answerVersionId: string;
   confirmation: ConfirmationRef;
@@ -248,8 +248,8 @@ const pointOf = (version: number, stage: Stage, key: string): StagePoint => {
   return { key, name, description };
 };
 
-// A Confirmação como o Jev a recebe, como está: a síntese que vale, com os Pontos que ela cobriu, ou a
-// Etapa, com os Pontos e as respostas que ela sustenta (as Versões, para gravar o que o Jev recebeu).
+// A Confirmação como o avaliador a recebe, como está: a síntese que vale, com os Pontos que ela cobriu, ou a
+// Etapa, com os Pontos e as respostas que ela sustenta (as Versões, para gravar o que o avaliador recebeu).
 export async function impactedConfirmationOf(
   db: Db,
   process: { id: string; stagePointsVersion: number },
@@ -318,18 +318,18 @@ export async function impactedConfirmationOf(
 // Restrição; quem o recebe avalia a seguinte da cadeia, se houver. Nenhum dos dois lança.
 export function reassessments({
   db,
-  assessor,
+  activeAssessor,
   log,
   afterConfirm,
   afterRevisionHeld,
 }: {
   db: Db;
-  assessor: Assessor;
+  activeAssessor: ActiveAssessor;
   log: FastifyBaseLogger;
   afterConfirm: (processId: string, answerVersionIds: string[]) => Promise<void>;
   afterRevisionHeld: (processId: string) => Promise<void>;
 }): Reassessments {
-  // O que o Jev recebe: a Confirmação como está e a mudança.
+  // O que o avaliador recebe: a Confirmação como está e a mudança.
   async function impactInputOf(processId: string, reassessment: Reassessment): Promise<PreparedImpact> {
     const process = await db.selectFrom("processes").select(["id", "stagePointsVersion"]).where("id", "=", processId).executeTakeFirstOrThrow();
     const statement = await confirmedStatementOf(db, processId);
@@ -347,10 +347,11 @@ export function reassessments({
     };
   }
 
-  // Chama o Jev fora da transação (o Processo não fica travado enquanto ele responde) e grava a
+  // Chama o avaliador fora da transação (o Processo não fica travado enquanto ele responde) e grava a
   // Avaliação. Com `yes` ou `no` confiantes, o julgamento decide: abre a Pendência ou mantém a
   // Confirmação com a Versão nova, se a reavaliação ainda estiver aberta para esta Versão.
   async function assess(
+    assessor: Assessor,
     processId: string,
     reassessment: Reassessment,
     { input, analyzedAnswerVersionIds }: PreparedImpact,
@@ -370,7 +371,7 @@ export function reassessments({
           previousAnswerVersionId: reassessment.previousVersion.id,
           analyzedAnswerVersionIds,
           ...confirmation,
-          ...impactOutcomeColumns(outcome, assessor.model),
+          ...impactOutcomeColumns(outcome, assessor),
           rubricRevision: IMPACT_RUBRIC_REVISION,
         })
         .returning("id")
@@ -388,7 +389,7 @@ export function reassessments({
             questionId: question.id,
             answerVersionId: reassessment.newVersion.id,
             impactAssessmentId: id,
-            openedBy: "jev",
+            openedBy: "assessor",
             ...confirmation,
           })
           .execute();
@@ -420,12 +421,14 @@ export function reassessments({
           );
           return null;
         };
-        // Todas as entradas antes de chamar o Jev: as chamadas saem na ordem das reavaliações.
+        // O avaliador e todas as entradas antes de chamá-lo: as chamadas saem na ordem das reavaliações,
+        // e o mesmo avaliador julga toda a mudança.
+        const assessor = await activeAssessor();
         const prepared = await Promise.all(pending.map((item) => impactInputOf(processId, item).catch(failed(item))));
         await Promise.all(
           pending.map((item, index) => {
             const input = prepared[index];
-            return input ? assess(processId, item, input).catch(failed(item)) : null;
+            return input ? assess(assessor, processId, item, input).catch(failed(item)) : null;
           }),
         );
         await afterConfirm(processId, [...new Set(pending.map((item) => item.newVersion.id))]);
@@ -441,7 +444,7 @@ export function reassessments({
       const found = await findReassessment(db, processId, answerVersionId, confirmation);
       if (!found) return { ok: false, error: "reassessment_not_found" };
       if (found.status !== "not_assessed" && found.status !== "assessment_failed") return { ok: false, error: "impact_assessed" };
-      const assessed = await assess(processId, found, await impactInputOf(processId, found));
+      const assessed = await assess(await activeAssessor(), processId, found, await impactInputOf(processId, found));
       if (assessed.ok) await afterConfirm(processId, [answerVersionId]);
       return assessed;
     },

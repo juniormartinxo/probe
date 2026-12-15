@@ -250,7 +250,7 @@ export type DependentConfirmation =
   | { kind: "block_synthesis"; blockId: string; blockNumber: number; stage: Stage }
   | { kind: "stage"; stage: Stage };
 
-// Avaliação de impacto do Jev, bruta: se uma mudança afeta a Confirmação que dependia do que mudou (a
+// Avaliação de impacto, bruta: se uma mudança afeta a Confirmação que dependia do que mudou (a
 // Versão nova de uma resposta, com a anterior, ou uma Revisão de Restrição). `needsDecision`:
 // `insufficient` ou confiança baixa; quem decide é o usuário.
 export interface ImpactAssessment {
@@ -260,8 +260,9 @@ export interface ImpactAssessment {
   constraintRevisionId: string | null;
   confirmation: DependentConfirmation;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -284,7 +285,7 @@ export interface ConflictingAnswer {
   superseded: boolean;
 }
 
-// Julgamento do Jev sobre um par de respostas. `needsDecision`: `insufficient` ou confiança baixa.
+// Julgamento do avaliador sobre um par de respostas. `needsDecision`: `insufficient` ou confiança baixa.
 export interface ConflictVerdict {
   pairId: string;
   choice: AssessmentChoice;
@@ -293,13 +294,14 @@ export interface ConflictVerdict {
   needsDecision: boolean;
 }
 
-// Uma chamada ao Jev com os pares de uma verificação de conflito.
+// Uma chamada ao avaliador com os pares de uma verificação de conflito.
 export interface ConflictAssessment {
   id: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   analyzedConstraintIds: string[];
   analyzedPreferenceIds: string[];
@@ -319,7 +321,7 @@ export type ConflictPairStatus =
   | "pendency_resolved"
   | "superseded";
 
-// O par ainda espera o Jev ou a decisão do usuário.
+// O par ainda espera o avaliador ou a decisão do usuário.
 export const undecidedConflictStatuses: ConflictPairStatus[] = ["not_assessed", "assessment_failed", "awaiting_decision"];
 
 export interface ConflictPair {
@@ -332,7 +334,7 @@ export interface ConflictPair {
   pendencyId: string | null;
 }
 
-// Respostas recém-confirmadas, em pares entre si e com as já confirmadas, e as Avaliações do Jev.
+// Respostas recém-confirmadas, em pares entre si e com as já confirmadas, e as Avaliações.
 export interface ConflictCheck {
   id: string;
   createdAt: string;
@@ -377,14 +379,14 @@ export interface Pendency {
     previousAnswerVersionId: string | null;
     constraintRevisionId: string | null;
     confirmation: DependentConfirmation;
-    openedBy: "jev" | "user";
+    openedBy: "assessor" | "user";
     impactAssessment: ImpactAssessment;
   } | null;
   conflict: {
     checkId: string;
     pairId: string;
     answers: [ConflictingAnswer, ConflictingAnswer];
-    openedBy: "jev" | "user";
+    openedBy: "assessor" | "user";
     conflictAssessment: ConflictAssessment;
     resolutionQuestion: ResolutionQuestion | null;
     clarification: string | null;
@@ -420,13 +422,13 @@ export interface ConstraintReassessment {
 // no histórico.
 export type OptionStatus = "suggested" | "accepted" | "discarded";
 
-// Viável, inviável (viola uma Restrição em vigor) ou ainda sem decisão do Jev ou sua.
+// Viável, inviável (viola uma Restrição em vigor) ou ainda sem decisão do avaliador ou sua.
 export type OptionViability = "viable" | "inviable" | "undecided";
 
 export interface OptionViolation {
   constraintId: string;
   statement: string;
-  decidedBy: "jev" | "user";
+  decidedBy: "assessor" | "user";
 }
 
 export interface Option {
@@ -454,7 +456,7 @@ export interface OptionProposal {
   attempts: Attempt[];
 }
 
-// O julgamento do Jev sobre um par Opção × Restrição: `yes`, a Opção viola a Restrição.
+// O julgamento do avaliador sobre um par Opção × Restrição: `yes`, a Opção viola a Restrição.
 export interface OptionVerdict {
   pairId: string;
   choice: AssessmentChoice;
@@ -467,8 +469,9 @@ export interface OptionAssessment {
   id: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   verdicts: OptionVerdict[];
   failureReason: AssessorFailureReason | null;
@@ -486,11 +489,11 @@ export interface OptionConstraintPair {
   option: { id: string; statement: string };
   constraint: { id: string; statement: string };
   status: OptionPairStatus;
-  decidedBy: "jev" | "user" | null;
+  decidedBy: "assessor" | "user" | null;
   verdict: OptionVerdict | null;
 }
 
-// Verificação de viabilidade: pares de Opções aceitas e Restrições em vigor, e as Avaliações do Jev
+// Verificação de viabilidade: pares de Opções aceitas e Restrições em vigor, e as Avaliações
 // sobre eles; a última é a que vale.
 export interface OptionCheck {
   id: string;
@@ -547,15 +550,16 @@ export interface ChosenOption {
   supersededAt: string | null;
 }
 
-// Avaliação de compatibilidade: o julgamento do Jev, bruto, sobre se um elemento do plano é compatível
+// Avaliação de compatibilidade: o julgamento do avaliador, bruto, sobre se um elemento do plano é compatível
 // com a Escolha que valia quando foi pedida. `needsDecision`: incompatível ou incerto; você decide.
 export interface PlanAssessment {
   id: string;
   elementId: string;
   chosenOptionId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -623,16 +627,19 @@ export interface Understanding {
 
 export type AssessmentChoice = "yes" | "no" | "insufficient";
 
+// Quem avalia: um deles é o ativo, e cada Avaliação guarda qual a fez.
+export type AssessorId = "jev" | "clef" | "decisions";
+
 export type AssessorFailureReason =
-  | "jev_not_configured"
-  | "jev_unavailable"
-  | "jev_unauthenticated"
-  | "jev_rate_limited"
-  | "jev_error"
+  | "assessor_not_configured"
+  | "assessor_unavailable"
+  | "assessor_unauthenticated"
+  | "assessor_rate_limited"
+  | "assessor_error"
   | "invalid_output";
 
-// Avaliação do Jev sobre um Ponto coberto, bruta, ao lado da sugestão da IA. `disagreesWithCoverage`:
-// o Jev não confirma a cobertura que você deu ao Ponto. `disagreesWithAi`: o Jev e a IA divergem.
+// Avaliação sobre um Ponto coberto, bruta, ao lado da sugestão da IA. `disagreesWithCoverage`:
+// o avaliador não confirma a cobertura que você deu ao Ponto. `disagreesWithAi`: o avaliador e a IA divergem.
 export interface Assessment {
   type: "stage_point_coverage";
   stagePoint: { key: string; name: string };
@@ -644,14 +651,15 @@ export interface Assessment {
   disagreesWithAi: boolean;
 }
 
-// Uma chamada ao Jev sobre os Pontos de uma Etapa; `outdated` quando as respostas confirmadas, as
+// Uma chamada ao avaliador sobre os Pontos de uma Etapa; `outdated` quando as respostas confirmadas, as
 // Restrições e Preferências em vigor ou os Pontos cobertos mudaram depois dela.
 export interface StageAssessment {
   id: string;
   stage: Stage;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   analyzedAnswerVersionIds: string[];
   assessments: Assessment[];
@@ -693,9 +701,9 @@ export interface ProcessDetail extends ProcessWithConversation {
   // As Revisões de Restrição, na ordem: o histórico de cada Restrição revista.
   constraintRevisions: ConstraintRevision[];
   impactAssessments: ImpactAssessment[];
-  // Verificações de conflito entre respostas confirmadas, com os pares e as Avaliações do Jev.
+  // Verificações de conflito entre respostas confirmadas, com os pares e as Avaliações.
   conflictChecks: ConflictCheck[];
-  // Avaliações do Jev de cada Etapa já aberta, na ordem em que foram pedidas.
+  // Avaliações de cada Etapa já aberta, na ordem em que foram pedidas.
   stageAssessments: StageAssessment[];
   stageConfirmations: StageConfirmation[];
   // Restrições e Preferências registradas, inclusive as retiradas, na ordem do registro.
@@ -781,6 +789,8 @@ export interface ReportAssumption {
   stage: Stage;
   subject: string;
   text: string | null;
+  // O avaliador contra o qual, ou sem o qual, se decidiu. Ausente nos relatórios congelados quando só havia o Jev.
+  assessor?: AssessorId;
 }
 
 export interface ReportHistoryEntry {
@@ -1068,7 +1078,7 @@ export async function confirmStage(
 const versionPath = (processId: string, versionId: string) =>
   `${processPath(processId)}/answer-versions/${encodeURIComponent(versionId)}`;
 
-// Nova tentativa da Avaliação de impacto, depois de uma falha do Jev.
+// Nova tentativa da Avaliação de impacto, depois de uma falha do avaliador.
 export async function retryImpactAssessment(processId: string, versionId: string, confirmation: ConfirmationRef): Promise<ImpactAssessment> {
   const { impactAssessment } = await request<{ impactAssessment: ImpactAssessment }>(`${versionPath(processId, versionId)}/impact-assessments`, {
     method: "POST",
@@ -1077,7 +1087,7 @@ export async function retryImpactAssessment(processId: string, versionId: string
   return impactAssessment;
 }
 
-// A decisão do usuário quando o Jev não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
+// A decisão do usuário quando o avaliador não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
 export async function decideImpact(
   processId: string,
   versionId: string,
@@ -1132,7 +1142,7 @@ const pendencyPath = (processId: string, pendencyId: string) => `${processPath(p
 
 const checkPath = (processId: string, checkId: string) => `${processPath(processId)}/conflict-checks/${encodeURIComponent(checkId)}`;
 
-// Nova tentativa da Avaliação de conflito, depois de uma falha do Jev.
+// Nova tentativa da Avaliação de conflito, depois de uma falha do avaliador.
 export async function retryConflictAssessment(processId: string, checkId: string): Promise<ConflictCheck> {
   const { conflictCheck } = await request<{ conflictCheck: ConflictCheck }>(`${checkPath(processId, checkId)}/conflict-assessments`, {
     method: "POST",
@@ -1140,7 +1150,7 @@ export async function retryConflictAssessment(processId: string, checkId: string
   return conflictCheck;
 }
 
-// A decisão do usuário sobre pares em que o Jev não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
+// A decisão do usuário sobre pares em que o avaliador não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
 export async function decideConflict(
   processId: string,
   checkId: string,
@@ -1252,7 +1262,7 @@ export async function assessMissingOptionPairs(processId: string): Promise<Optio
   return optionChecks;
 }
 
-// Nova tentativa da Avaliação de violação, depois de uma falha do Jev.
+// Nova tentativa da Avaliação de violação, depois de uma falha do avaliador.
 export async function retryOptionAssessment(processId: string, checkId: string): Promise<OptionCheck> {
   const { optionCheck } = await request<{ optionCheck: OptionCheck }>(`${optionCheckPath(processId, checkId)}/option-assessments`, {
     method: "POST",
@@ -1260,7 +1270,7 @@ export async function retryOptionAssessment(processId: string, checkId: string):
   return optionCheck;
 }
 
-// A sua decisão sobre pares em que o Jev não teve certeza ou não respondeu, sobre a Avaliação que você viu.
+// A sua decisão sobre pares em que o avaliador não teve certeza ou não respondeu, sobre a Avaliação que você viu.
 export async function decideOptions(
   processId: string,
   checkId: string,
@@ -1310,7 +1320,7 @@ export async function chooseOption(processId: string, choice: { optionId: string
   return chosenOption;
 }
 
-// Registra (ou reescreve) um elemento do plano; o Jev avalia a compatibilidade dele com a Escolha.
+// Registra (ou reescreve) um elemento do plano; o avaliador julga a compatibilidade dele com a Escolha.
 export async function recordPlanElement(processId: string, element: string, text: string): Promise<ExecutionPlanElement[]> {
   const { executionPlan } = await request<{ executionPlan: ExecutionPlanElement[] }>(
     `${processPath(processId)}/execution-plan/${encodeURIComponent(element)}`,
@@ -1319,7 +1329,7 @@ export async function recordPlanElement(processId: string, element: string, text
   return executionPlan;
 }
 
-// Pede ao Jev a Avaliação de cada elemento sem uma que valha sobre a Escolha em vigor.
+// Pede ao avaliador a Avaliação de cada elemento sem uma que valha sobre a Escolha em vigor.
 export async function assessExecutionPlan(processId: string): Promise<ExecutionPlanElement[]> {
   const { executionPlan } = await request<{ executionPlan: ExecutionPlanElement[] }>(`${processPath(processId)}/execution-plan/assessments`, {
     method: "POST",
@@ -1385,6 +1395,45 @@ export function syncModelCatalogs(): Promise<{ syncs: ModelSync[]; modelCatalogs
 export async function testConnection(): Promise<ConnectionTest> {
   const { connectionTest } = await request<{ connectionTest: ConnectionTest }>("/settings/connection-test", {
     method: "POST",
+  });
+  return connectionTest;
+}
+
+// O avaliador ativo e, de cada um, o modelo e se há credencial no ambiente do backend.
+export interface AssessorSettings {
+  active: AssessorId;
+  assessors: { id: AssessorId; model: string; configured: boolean }[];
+}
+
+// Desfecho de um teste do avaliador: o modelo pedido, o que respondeu e, se falhou, por quê.
+export interface AssessorConnectionTest {
+  assessor: AssessorId;
+  requestedModel: string;
+  assessorModel: string | null;
+  status: "completed" | "failed";
+  failureReason: AssessorFailureReason | null;
+  message: string | null;
+}
+
+export async function getAssessorSettings(): Promise<AssessorSettings> {
+  const { assessorSettings } = await request<{ assessorSettings: AssessorSettings }>("/settings/assessor");
+  return assessorSettings;
+}
+
+// As próximas Avaliações passam a ser deste avaliador; as já feitas ficam com o seu.
+export async function activateAssessor(assessor: AssessorId): Promise<AssessorSettings> {
+  const { assessorSettings } = await request<{ assessorSettings: AssessorSettings }>("/settings/assessor", {
+    method: "PUT",
+    body: JSON.stringify({ assessor }),
+  });
+  return assessorSettings;
+}
+
+// Chamada paga ao avaliador: só por ação explícita do usuário.
+export async function testAssessor(assessor: AssessorId): Promise<AssessorConnectionTest> {
+  const { connectionTest } = await request<{ connectionTest: AssessorConnectionTest }>("/settings/assessor/connection-test", {
+    method: "POST",
+    body: JSON.stringify({ assessor }),
   });
   return connectionTest;
 }

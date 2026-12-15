@@ -1,24 +1,25 @@
 import type { Db } from "../../db/database.ts";
-import type { AssessmentChoice, AssessorFailureReason, Verdict } from "./assessor.ts";
+import type { AssessmentChoice, AssessorFailureReason, AssessorId, Verdict } from "./assessor.ts";
 import { decidesAlone } from "./impact-assessments.ts";
 import { OPTION_CONFIDENCE_THRESHOLD } from "./option-rubric.ts";
 
-// O julgamento do Jev sobre um par Opção × Restrição, bruto. `needsDecision`: `insufficient` ou
+// O julgamento do avaliador sobre um par Opção × Restrição, bruto. `needsDecision`: `insufficient` ou
 // confiança abaixo do limite; quem decide se a Opção viola a Restrição é o usuário.
 export interface OptionVerdict extends Verdict {
   pairId: string;
   needsDecision: boolean;
 }
 
-// Avaliação de violação: uma chamada ao Jev com os pares de uma verificação, concluída (um julgamento
+// Avaliação de violação: uma chamada ao avaliador com os pares de uma verificação, concluída (um julgamento
 // por par) ou falha.
 export interface OptionAssessment {
   id: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
   // O modelo que respondeu; null quando a chamada falhou.
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   verdicts: OptionVerdict[];
   failureReason: AssessorFailureReason | null;

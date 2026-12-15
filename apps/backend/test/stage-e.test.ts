@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedBlock } from "../src/modules/ai/assistant.ts";
 import type { AssessorOutcome, Verdict } from "../src/modules/assessments/assessor.ts";
 import { FakeAssistant, completed } from "./support/fake-assistant.ts";
-import { FakeAssessor, impactOutcome, optionOutcome, verdict } from "./support/fake-assessor.ts";
+import { ASSESSOR_MODEL, FakeAssessor, impactOutcome, optionOutcome, verdict } from "./support/fake-assessor.ts";
 import { cache, costConstraint, firstStep, planB, processApi, runner, statement, successCriteria } from "./support/process-api.ts";
 import { createTestApp, resetDatabase, type TestApp } from "./support/test-app.ts";
 
@@ -36,7 +36,7 @@ const elementOf = async (id: string, key: string) =>
 
 const planOutcome = (choice: Verdict["choice"], confidence = 0.9): AssessorOutcome<Verdict> => impactOutcome(choice, confidence);
 
-const jevDown: AssessorOutcome<Verdict> = { status: "failed", reason: "jev_unavailable", message: "O Jev está fora do ar." };
+const assessorDown: AssessorOutcome<Verdict> = { status: "failed", reason: "assessor_unavailable", message: "O avaliador está fora do ar." };
 
 const executionBlock: GeneratedBlock = {
   questions: [
@@ -163,7 +163,7 @@ describe("The execution plan", () => {
 });
 
 describe("The compatibility of the plan with the Choice", () => {
-  it("is assessed by the Jev for each element as it is recorded, against the Choice in force", async () => {
+  it("is assessed by the assessor for each element as it is recorded, against the Choice in force", async () => {
     const { id } = await processInStageE();
 
     await recordElement(id, "plan_b", { text: planB });
@@ -178,7 +178,7 @@ describe("The compatibility of the plan with the Choice", () => {
     const element = await elementOf(id, "plan_b");
     expect(element.compatibility).toMatchObject({
       status: "compatible",
-      assessment: { status: "completed", choice: "yes", confidence: 0.9, jevModel: "jev-de-teste", needsDecision: false },
+      assessment: { status: "completed", choice: "yes", confidence: 0.9, assessorModel: ASSESSOR_MODEL, needsDecision: false },
       decision: null,
     });
   });
@@ -232,18 +232,18 @@ describe("The compatibility of the plan with the Choice", () => {
     expect((await elementOf(id, "first_step")).compatibility.status).toBe("compatible");
   });
 
-  it("with the Jev failing, is tried again or kept without an Assessment", async () => {
+  it("with the assessor failing, is tried again or kept without an Assessment", async () => {
     const { id } = await processInStageE();
-    assessor.willAssessPlan(jevDown, jevDown);
+    assessor.willAssessPlan(assessorDown, assessorDown);
     await recordPlan(id);
     expect((await elementOf(id, "first_step")).compatibility).toMatchObject({
       status: "assessment_failed",
-      assessment: { status: "failed", failureReason: "jev_unavailable" },
+      assessment: { status: "failed", failureReason: "assessor_unavailable" },
     });
     const failed = (await elementOf(id, "success_criteria")).compatibility.assessment;
 
-    // A nova tentativa avalia só os elementos sem Avaliação que valha: o Jev volta para o primeiro e falha de novo no segundo.
-    assessor.willAssessPlan(planOutcome("yes"), jevDown);
+    // A nova tentativa avalia só os elementos sem Avaliação que valha: o avaliador volta para o primeiro e falha de novo no segundo.
+    assessor.willAssessPlan(planOutcome("yes"), assessorDown);
     const retried = await assessPlan(id);
 
     expect(retried.statusCode).toBe(201);
@@ -262,10 +262,10 @@ describe("The compatibility of the plan with the Choice", () => {
 
   it("discards an Assessment that arrives after the user decided on the element", async () => {
     const { id } = await processInStageE();
-    assessor.willAssessPlan(jevDown);
+    assessor.willAssessPlan(assessorDown);
     await recordElement(id, "first_step", { text: firstStep });
     const failed = (await elementOf(id, "first_step")).compatibility.assessment;
-    // Enquanto o Jev responde a nova tentativa, o usuário mantém o elemento em outra aba.
+    // Enquanto o avaliador responde a nova tentativa, o usuário mantém o elemento em outra aba.
     assessor.willAssessPlan(async () => {
       expect((await keepElement(id, "first_step", { planAssessmentId: failed.id })).statusCode).toBe(201);
       return planOutcome("no", 0.95);
@@ -276,7 +276,7 @@ describe("The compatibility of the plan with the Choice", () => {
     expect((await elementOf(id, "first_step")).compatibility).toMatchObject({ status: "kept", assessment: { id: failed.id } });
   });
 
-  it("is not decided by the user when the Jev already found it compatible", async () => {
+  it("is not decided by the user when the assessor already found it compatible", async () => {
     const { id } = await processInStageE();
     await recordElement(id, "first_step", { text: firstStep });
     const element = await elementOf(id, "first_step");

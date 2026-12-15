@@ -1,26 +1,27 @@
 import type { Db } from "../../db/database.ts";
-import type { AssessmentChoice, AssessorFailureReason, Verdict } from "./assessor.ts";
+import type { AssessmentChoice, AssessorFailureReason, AssessorId, Verdict } from "./assessor.ts";
 import { CONFLICT_CONFIDENCE_THRESHOLD } from "./conflict-rubric.ts";
 import { decidesAlone } from "./impact-assessments.ts";
 
-// O julgamento do Jev sobre um par, bruto. `needsDecision`: `insufficient` ou confiança abaixo do
+// O julgamento do avaliador sobre um par, bruto. `needsDecision`: `insufficient` ou confiança abaixo do
 // limite; quem decide se abre a Pendência de conflito é o usuário.
 export interface ConflictVerdict extends Verdict {
   pairId: string;
   needsDecision: boolean;
 }
 
-// Avaliação de conflito: uma chamada ao Jev com os pares de uma verificação, concluída (um julgamento por
+// Avaliação de conflito: uma chamada ao avaliador com os pares de uma verificação, concluída (um julgamento por
 // par) ou falha.
 export interface ConflictAssessment {
   id: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
   // O modelo que respondeu; null quando a chamada falhou.
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
-  // As Restrições e Preferências em vigor que o Jev recebeu como contexto.
+  // As Restrições e Preferências em vigor que o avaliador recebeu como contexto.
   analyzedConstraintIds: string[];
   analyzedPreferenceIds: string[];
   verdicts: ConflictVerdict[];

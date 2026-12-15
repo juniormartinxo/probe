@@ -6,21 +6,25 @@ import { namedStagePoint } from "../process/stage-points.ts";
 import { confirmedAnswersOf, readyStage, type ReadyStage, type StageNotReady } from "../process/stage-readiness.ts";
 import type { Stage } from "../process/stage.ts";
 import {
+  type ActiveAssessor,
   assessmentChoices,
   type Assessor,
+  assessorColumns,
   type AssessorFailureReason,
+  type AssessorId,
   type AssessorOutcome,
   type CoverageInput,
+  failureOnThrow,
   type Verdict,
 } from "./assessor.ts";
 import { COVERAGE_RUBRIC_REVISION } from "./coverage-rubric.ts";
 
 export type AssessmentType = "stage_point_coverage";
 
-// Avaliação do Jev sobre um Ponto, bruta (escolha, probabilidades e confiança), ao lado da sugestão
+// Avaliação sobre um Ponto, bruta (escolha, probabilidades e confiança), ao lado da sugestão
 // da IA que acompanhou a Confirmação da síntese que cobriu o Ponto. Só se avaliam Pontos dados por
-// cobertos. `disagreesWithCoverage`: o Jev não confirma a cobertura que o usuário deu (escolha
-// diferente de `yes`); confirmar a Etapa assim pede justificativa. `disagreesWithAi`: o Jev e a
+// cobertos. `disagreesWithCoverage`: o avaliador não confirma a cobertura que o usuário deu (escolha
+// diferente de `yes`); confirmar a Etapa assim pede justificativa. `disagreesWithAi`: o avaliador e a
 // sugestão da IA dizem coisas diferentes sobre o Ponto.
 export interface Assessment extends Verdict {
   type: AssessmentType;
@@ -30,15 +34,16 @@ export interface Assessment extends Verdict {
   disagreesWithAi: boolean;
 }
 
-// Uma chamada ao Jev sobre os Pontos de uma Etapa. `outdated`: as respostas confirmadas, as
+// Uma chamada ao avaliador sobre os Pontos de uma Etapa. `outdated`: as respostas confirmadas, as
 // Restrições e Preferências em vigor ou os Pontos cobertos mudaram depois dela; não serve mais para confirmar a Etapa, e uma nova pode ser pedida.
 export interface StageAssessment {
   id: string;
   stage: Stage;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
   // O modelo que respondeu; null quando a chamada falhou.
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   analyzedAnswerVersionIds: string[];
   assessments: Assessment[];
@@ -51,8 +56,8 @@ export interface StageAssessment {
 export type AssessmentRequestError = StageNotReady | "nothing_to_assess";
 
 export interface StageAssessments {
-  // Pede ao Jev a Avaliação de cada Ponto coberto da Etapa atual, a partir das respostas confirmadas.
-  // Uma falha do Jev também fica gravada: o usuário pode tentar de novo ou confirmar sem Avaliação.
+  // Pede ao avaliador a Avaliação de cada Ponto coberto da Etapa atual, a partir das respostas confirmadas.
+  // Uma falha do avaliador também fica gravada: o usuário pode tentar de novo ou confirmar sem Avaliação.
   request(
     processId: string,
     stage: Stage,
@@ -68,16 +73,16 @@ const isUnit = (value: unknown): value is number => typeof value === "number" &&
 function coverageProblem(input: CoverageInput, result: Record<string, Verdict>): string | undefined {
   const asked = input.stagePoints.map((point) => point.key);
   const received = Object.keys(result);
-  if (!sameSet(asked, received)) return `O Jev não julgou exatamente os Pontos pedidos (${received.join(", ") || "nenhum"}).`;
+  if (!sameSet(asked, received)) return `O avaliador não julgou exatamente os Pontos pedidos (${received.join(", ") || "nenhum"}).`;
   const invalid = received.filter((key) => {
     const { choice, confidence } = result[key]!;
     return !assessmentChoices.includes(choice) || !isUnit(confidence);
   });
-  if (invalid.length > 0) return `O Jev devolveu julgamentos fora do formato em: ${invalid.join(", ")}.`;
+  if (invalid.length > 0) return `O avaliador devolveu julgamentos fora do formato em: ${invalid.join(", ")}.`;
   return undefined;
 }
 
-// O que o Jev recebe: só os Pontos cobertos por um Bloco; um Ponto inaplicável, ou cuja ausência o
+// O que o avaliador recebe: só os Pontos cobertos por um Bloco; um Ponto inaplicável, ou cuja ausência o
 // usuário registrou, não tem resposta a avaliar.
 function coverageInputOf(ready: ReadyStage): CoverageInput {
   return {
@@ -174,8 +179,9 @@ export async function stageAssessmentsOf(db: Db, process: ProcessPoints, stage: 
       id: run.id,
       stage: run.stage,
       status: run.status,
+      assessor: run.assessor,
       requestedModel: run.requestedModel,
-      jevModel: run.jevModel,
+      assessorModel: run.assessorModel,
       rubricRevision: run.rubricRevision,
       analyzedAnswerVersionIds: analyzed,
       assessments,
@@ -191,15 +197,9 @@ export async function stageAssessmentsOf(db: Db, process: ProcessPoints, stage: 
   });
 }
 
-export function stageAssessments({ db, assessor }: { db: Db; assessor: Assessor }): StageAssessments {
-  async function assess(input: CoverageInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
-    const outcome = await assessor.assessCoverage(input).catch(
-      (error: unknown): AssessorOutcome<never> => ({
-        status: "failed",
-        reason: "jev_error",
-        message: error instanceof Error ? error.message : String(error),
-      }),
-    );
+export function stageAssessments({ db, activeAssessor }: { db: Db; activeAssessor: ActiveAssessor }): StageAssessments {
+  async function assess(assessor: Assessor, input: CoverageInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
+    const outcome = await failureOnThrow(() => assessor.assessCoverage(input));
     if (outcome.status !== "completed") return outcome;
     const problem = coverageProblem(input, outcome.result);
     return problem ? { status: "failed", reason: "invalid_output", message: problem } : outcome;
@@ -207,12 +207,13 @@ export function stageAssessments({ db, assessor }: { db: Db; assessor: Assessor 
 
   return {
     async request(processId, stage) {
-      // A chamada ao Jev fica fora da transação: o Processo não fica travado enquanto ele responde.
+      // A chamada ao avaliador fica fora da transação: o Processo não fica travado enquanto ele responde.
       const found = await readyStage(db, processId, stage, { lock: false });
       if (!found.ok) return found;
       const input = coverageInputOf(found.ready);
       if (input.stagePoints.length === 0) return { ok: false, error: "nothing_to_assess" } as const;
-      const outcome = await assess(input);
+      const assessor = await activeAssessor();
+      const outcome = await assess(assessor, input);
 
       const saved = await db.transaction().execute(async (trx) => {
         const process = await trx
@@ -228,14 +229,10 @@ export function stageAssessments({ db, assessor }: { db: Db; assessor: Assessor 
           .values({
             processId,
             stage,
-            status: outcome.status,
-            requestedModel: assessor.model,
-            jevModel: outcome.status === "completed" ? outcome.model : null,
+            ...assessorColumns(outcome, assessor),
             rubricRevision: COVERAGE_RUBRIC_REVISION,
             analyzedConstraintIds: found.ready.constraints.map((item) => item.id),
             analyzedPreferenceIds: found.ready.preferences.map((item) => item.id),
-            failureReason: outcome.status === "failed" ? outcome.reason : null,
-            message: outcome.status === "failed" ? outcome.message : null,
           })
           .returning("id")
           .executeTakeFirstOrThrow();

@@ -30,7 +30,7 @@ Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve
 
 - **a aplicação garante o método**: cada etapa tem uma lista fixa de pontos que precisam ser cobertos, e nenhuma etapa avança só porque um modelo de IA disse que estava tudo bem;
 - **a IA ajuda, mas não decide**: refina o enunciado, formula as perguntas, resume as respostas, propõe opções e recomenda uma, sempre identificada como sugestão;
-- **um modelo de julgamento confere**: o [Jev](https://docs.typesafe.ai/introduction) avalia, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
+- **um modelo de julgamento confere**: o avaliador que você escolher ([Jev](https://docs.typesafe.ai/introduction), da TypeSafe, Clef, da Cloudflare, ou Decisions, da OpenAI) julga, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
 - **o usuário confirma tudo**, e o que ele confirmou fica versionado, com histórico, até ser congelado num relatório que se exporta em Markdown e PDF.
 
 ## O framework
@@ -87,11 +87,12 @@ A Recomendação vem com a justificativa e uma linha da Matriz qualitativa para 
 
 ## Decisões de projeto
 
-As decisões que moldaram o sistema estão registradas em [11 ADRs](docs/adr/), e o vocabulário do domínio, com o nome de cada conceito no código, no [glossário](GLOSSARY.md). As principais:
+As decisões que moldaram o sistema estão registradas em [12 ADRs](docs/adr/), e o vocabulário do domínio, com o nome de cada conceito no código, no [glossário](GLOSSARY.md). As principais:
 
 - **O cumprimento do método não depende de um prompt** ([ADR 0002](docs/adr/0002-perguntas-geradas-pela-ia-com-pontos-fixos.md)). As perguntas são geradas pela IA, mas cada etapa tem uma lista fixa e versionada de Pontos mantida pela aplicação; cada Processo segue a versão com que foi criado.
 - **Português direto ao Jev, decidido por experimento** ([ADR 0001](docs/adr/0001-jev-recebe-portugues-sem-traducao.md)). O desenho inicial previa traduzir para inglês com um modelo local. Num corpus de 72 julgamentos, as escolhas em português e em inglês coincidiram em 68, e a diferença ficou só nas de baixa confiança: a tradução saiu do escopo.
-- **Um limite de confiança decide quem decide** ([ADR 0003](docs/adr/0003-limite-de-confianca-na-avaliacao-de-impacto.md)). Com confiança de pelo menos 0,7, o julgamento do Jev age sozinho; abaixo disso, ou com "informação insuficiente", o usuário vê a avaliação bruta e decide. O mesmo limite vale para impacto, conflito, viabilidade e compatibilidade do plano.
+- **Um limite de confiança decide quem decide** ([ADR 0003](docs/adr/0003-limite-de-confianca-na-avaliacao-de-impacto.md)). Com confiança de pelo menos 0,7, o julgamento do avaliador age sozinho; abaixo disso, ou com "informação insuficiente", o usuário vê a avaliação bruta e decide. O mesmo limite vale para impacto, conflito, viabilidade e compatibilidade do plano.
+- **Um avaliador ativo entre três** ([ADR 0012](docs/adr/0012-um-avaliador-ativo-entre-tres-com-a-mesma-rubrica.md)). Jev, Clef e Decisions recebem a mesma rubrica e seguem o mesmo limite. Cada Avaliação grava quem a fez, e nenhuma falha troca o avaliador sozinha.
 - **A Finalização congela o que o usuário viu** ([ADR 0009](docs/adr/0009-finalizacao-congela-o-relatorio-revisado.md)). A Revisão final traz uma impressão digital (SHA-256) do relatório; a Finalização é recusada se algo mudou desde então. Depois dela, um gatilho no banco impede alterar o registro.
 - **Reconsiderar copia o registro inteiro, guiado pelo esquema** ([ADR 0010](docs/adr/0010-reconsideracao-copia-o-registro-inteiro-da-origem.md)). As chaves estrangeiras dizem o que remapear e em que ordem gravar, inclusive em ciclos entre tabelas. Uma tabela nova não classificada faz a cópia falhar em vez de sair pela metade.
 - **Nada da IA vira fato sem o usuário.** Sugestões ficam marcadas até serem aceitas, respostas são provisórias até a síntese do Bloco ser confirmada, e cada chamada à IA guarda CLI, modelo e consumo.
@@ -103,17 +104,17 @@ flowchart LR
     Browser["Navegador"] --> Vite["Frontend<br/>React 19 + Vite"]
     Vite -- "/api" --> API["Backend<br/>Fastify 5 · monólito modular"]
     API --> PG[("PostgreSQL 18")]
-    API -- "HTTPS" --> Jev["Jev<br/>julgamento estruturado"]
+    API -- "HTTPS" --> Assessor["Avaliador ativo<br/>Jev · Clef · Decisions"]
     API -- "HTTP + credencial" --> Executor["Executor<br/>Fastify, no host"]
     Executor --> CLIs["claude · codex · grok · agy"]
 ```
 
-- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 21 migrations. A IA e o Jev entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
+- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 22 migrations. A IA e os avaliadores entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
 - **Executor** (`apps/executor`): adaptador que chama as CLIs de IA da máquina do usuário, com as contas e assinaturas que ele já tem, sem chave de API: as que estiverem no ambiente não chegam às CLIs. Aceita só operações de geração predefinidas, exige uma credencial técnica, não interpola nada em shell, roda cada chamada num diretório vazio e desliga as ferramentas, os MCPs e as personalizações das CLIs.
 - **Frontend** (`apps/frontend`): React 19, Tailwind 4 e componentes no estilo shadcn/ui. Fala só com `/api` no próprio Vite, então funciona em qualquer porta que ele encontrar.
 - **Relatórios**: tela, Markdown e PDF saem do mesmo conteúdo estruturado e congelado, sem nova chamada à IA.
 
-Falhas de CLI ou do Jev nunca perdem progresso: cada Solicitação à IA guarda suas Tentativas, uma nova tentativa é sempre ato do usuário (que pode trocar de CLI), e o Jev indisponível não trava o fluxo, só deixa a decisão com o usuário.
+Falhas de CLI ou do avaliador nunca perdem progresso: cada Solicitação à IA guarda suas Tentativas, uma nova tentativa é sempre ato do usuário (que pode trocar de CLI), e o avaliador indisponível não trava o fluxo, só deixa a decisão com o usuário.
 
 ## Rodando localmente
 
@@ -121,11 +122,12 @@ Requisitos: Node.js 24, pnpm (a versão vem do `packageManager`), Docker com Com
 
 ```sh
 cp .env.example .env.local
-# Preencha PROBE_EXECUTOR_TOKEN (openssl rand -hex 32) e, para as avaliações, TYPESAFE_API_KEY.
+# Preencha PROBE_EXECUTOR_TOKEN (openssl rand -hex 32) e, para as avaliações, a credencial de um avaliador:
+# TYPESAFE_API_KEY (Jev), CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (Clef) ou OPENAI_API_KEY (Decisions).
 make dev
 ```
 
-`make dev` sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). Na página de configuração, clique em "Sincronizar modelos", escolha a CLI e o modelo e teste a conexão. Sem a chave do Jev, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
+`make dev` sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). Na página de configuração, clique em "Sincronizar modelos", escolha a CLI e o modelo, teste a conexão e marque o avaliador ativo (o Jev, até você escolher outro). Sem a credencial dele, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
 
 `make help` lista os demais comandos.
 
@@ -135,7 +137,7 @@ make dev
 make test
 ```
 
-São 598 testes: 523 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 75 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e o Jev são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
+São 622 testes: 546 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 76 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e os avaliadores são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
 
 ## Como foi construído
 

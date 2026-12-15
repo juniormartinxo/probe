@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedBlock, GeneratedSynthesis } from "../src/modules/ai/assistant.ts";
 import { FakeAssistant, completed, defaultSynthesis } from "./support/fake-assistant.ts";
-import { FakeAssessor, JEV_MODEL, impactOutcome } from "./support/fake-assessor.ts";
+import { FakeAssessor, ASSESSOR_MODEL, impactOutcome } from "./support/fake-assessor.ts";
 import { processApi, statement } from "./support/process-api.ts";
 import { createTestApp, resetDatabase, type TestApp } from "./support/test-app.ts";
 
@@ -21,7 +21,7 @@ afterEach(async () => {
   await testApp.close();
 });
 
-const unavailable = { status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." } as const;
+const unavailable = { status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." } as const;
 
 // Etapa P atual, com a síntese do Bloco 1 confirmada; muda a resposta da Pergunta 1.1 de "A demora é o
 // problema em si" para "A demora é sintoma de outra coisa".
@@ -99,7 +99,7 @@ const stageRSynthesis: GeneratedSynthesis = {
 };
 
 describe("A new Version of an answer", () => {
-  it("has the Jev assess its impact on the block synthesis that depended on the previous one", async () => {
+  it("has the assessor assess its impact on the block synthesis that depended on the previous one", async () => {
     const { id, block, question, previous, version } = await changeConfirmedAnswer();
 
     expect(assessor.impactInputs).toEqual([
@@ -130,8 +130,9 @@ describe("A new Version of an answer", () => {
         analyzedAnswerVersionIds: [],
         confirmation: { kind: "block_synthesis", blockId: block.id, blockNumber: 1, stage: "P" },
         status: "completed",
-        requestedModel: JEV_MODEL,
-        jevModel: JEV_MODEL,
+        assessor: "jev",
+        requestedModel: ASSESSOR_MODEL,
+        assessorModel: ASSESSOR_MODEL,
         rubricRevision: expect.stringMatching(/^sha256:[0-9a-f]{16}$/),
         choice: "no",
         confidence: 0.9,
@@ -190,7 +191,7 @@ describe("A new Version of an answer", () => {
     });
     const process = await api.getProcess(id);
     const onStageAssessment = process.impactAssessments.find((item: { confirmation: { kind: string } }) => item.confirmation.kind === "stage");
-    // As Versões que a Etapa sustentava e que o Jev recebeu ficam gravadas.
+    // As Versões que a Etapa sustentava e que o avaliador recebeu ficam gravadas.
     expect(onStageAssessment.analyzedAnswerVersionIds).toHaveLength(3);
     expect(process.impactAssessments.map((item: { confirmation: unknown }) => item.confirmation)).toEqual(
       expect.arrayContaining([
@@ -240,7 +241,7 @@ describe("Impact `yes`", () => {
         previousAnswerVersionId: previous.id,
         constraintRevisionId: null,
         confirmation: { kind: "block_synthesis", blockId: block.id, blockNumber: 1, stage: "P" },
-        openedBy: "jev",
+        openedBy: "assessor",
         impactAssessment,
       },
       conflict: null,
@@ -396,7 +397,7 @@ describe("Impact `insufficient` or with low confidence", () => {
     expect(malformed.statusCode).toBe(400);
   });
 
-  it("is not up to the user once the Jev decided", async () => {
+  it("is not up to the user once the assessor decided", async () => {
     assessor.willAssessImpact(impactOutcome("yes"));
     const { id, block, version } = await changeConfirmedAnswer();
     const [impactAssessment] = (await api.getProcess(id)).impactAssessments;
@@ -501,7 +502,7 @@ describe("Resolving the Pendency of reassessment", () => {
   });
 });
 
-describe("Jev unavailable for the impact", () => {
+describe("assessor unavailable for the impact", () => {
   it("is recorded, and the user can try again", async () => {
     assessor.willAssessImpact(unavailable);
     const { id, block, version } = await changeConfirmedAnswer();
@@ -510,7 +511,7 @@ describe("Jev unavailable for the impact", () => {
     expect(reassessment).toMatchObject({
       status: "assessment_failed",
       impactAssessments: [
-        { status: "failed", jevModel: null, choice: null, confidence: null, failureReason: "jev_unavailable", message: unavailable.message },
+        { status: "failed", assessorModel: null, choice: null, confidence: null, failureReason: "assessor_unavailable", message: unavailable.message },
       ],
     });
     const retried = await api.retryImpact(id, version.id, blockConfirmation(block.id));
@@ -536,7 +537,7 @@ describe("Jev unavailable for the impact", () => {
     expect(response.statusCode).toBe(201);
     expect(response.json().pendency.reassessment).toMatchObject({
       openedBy: "user",
-      impactAssessment: { id: failed.id, status: "failed", failureReason: "jev_unavailable" },
+      impactAssessment: { id: failed.id, status: "failed", failureReason: "assessor_unavailable" },
     });
   });
 
@@ -553,7 +554,7 @@ describe("Jev unavailable for the impact", () => {
     expect(input.newAnswer).toBe("A demora é sintoma de outra coisa");
   });
 
-  it("does not try again once the Jev judged the impact", async () => {
+  it("does not try again once the assessor judged the impact", async () => {
     assessor.willAssessImpact(impactOutcome("insufficient"));
     const { id, block, version } = await changeConfirmedAnswer();
 
@@ -572,7 +573,7 @@ describe("Jev unavailable for the impact", () => {
     const process = await api.getProcess(id);
     expect(process.blocks[0].questions[0].answer.current.id).toBe(version.id);
     expect(process.reassessments).toMatchObject([
-      { status: "assessment_failed", impactAssessments: [{ failureReason: "jev_error", message: "conexão recusada" }] },
+      { status: "assessment_failed", impactAssessments: [{ failureReason: "assessor_error", message: "conexão recusada" }] },
     ]);
   });
 });

@@ -5,7 +5,7 @@ import type { GeneratedResolutionQuestion } from "../ai/assistant.ts";
 import { describeAnswer } from "./answers.ts";
 import type { Stage } from "./stage.ts";
 
-// Resposta confirmada num par de conflito: a Versão que o Jev recebeu, como o usuário a vê.
+// Resposta confirmada num par de conflito: a Versão que o avaliador recebeu, como o usuário a vê.
 // `superseded`: a Pergunta já tem uma Versão mais nova.
 export interface ConflictingAnswerRef {
   answerVersionId: string;
@@ -24,7 +24,7 @@ export interface ConflictPairRef {
   other: ConflictingAnswerRef;
 }
 
-// A Versão como o Jev e a IA a recebem: "2.1", Pergunta 1 do Bloco 2, com a Etapa.
+// A Versão como o avaliador e a IA a recebem: "2.1", Pergunta 1 do Bloco 2, com a Etapa.
 export const conflictingAnswerOf = ({ question, answer }: ConflictingAnswerRef) => ({
   ref: `${question.blockNumber}.${question.number}`,
   stage: question.stage,
@@ -99,7 +99,7 @@ export async function conflictPairsOf(db: Db, processId: string, pairIds?: strin
 }
 
 // Os esclarecimentos com que o usuário resolveu Pendências de conflito, na ordem em que foram dados,
-// cada um com as duas respostas como estavam, como o Jev e a IA os recebem.
+// cada um com as duas respostas como estavam, como o avaliador e a IA os recebem.
 export async function clarificationsOf(db: Db, processId: string): Promise<ConflictClarification[]> {
   const rows = await db
     .selectFrom("pendencies")

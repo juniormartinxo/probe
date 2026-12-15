@@ -3,7 +3,7 @@ export interface Config {
   port: number;
   token: string;
   timeoutMs: number;
-  // Ambiente repassado à CLI: o do executor, sem a credencial técnica.
+  // Ambiente repassado à CLI: o do executor, sem a credencial técnica nem as dos avaliadores.
   cliEnv: NodeJS.ProcessEnv;
 }
 
@@ -16,7 +16,8 @@ function positiveInteger(name: string, value: string): number {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const { PROBE_EXECUTOR_TOKEN: token, ...cliEnv } = env;
+  // As dos avaliadores são só do backend, mas o Makefile as exporta para os dois.
+  const { PROBE_EXECUTOR_TOKEN: token, TYPESAFE_API_KEY: _jev, CLOUDFLARE_API_TOKEN: _clef, OPENAI_API_KEY: _decisions, ...cliEnv } = env;
   if (!token || token.length < MIN_TOKEN_LENGTH) {
     throw new Error(
       `PROBE_EXECUTOR_TOKEN ausente ou curta (mínimo ${MIN_TOKEN_LENGTH} caracteres). ` +

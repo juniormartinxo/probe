@@ -1,5 +1,6 @@
 import { comparisonDimensions, type ComparisonCells } from "../ai/assistant.ts";
 import { comparisonNames, stageNames } from "../ai/prompt-parts.ts";
+import { assessorNames } from "../assessments/assessor.ts";
 import type { ItemStatement } from "../process/constraints-and-preferences.ts";
 import type { OptionViability } from "../process/options.ts";
 import type { StagePointState } from "../process/stage-point-coverage.ts";
@@ -44,13 +45,16 @@ const stagePointStatusText: Record<StagePointState["status"], string> = {
   planned: "coberto pelo plano",
 };
 
-const assumptionText: Record<Assumption["kind"], string> = {
+// Sem avaliador gravado, era o Jev: só havia ele quando o relatório foi congelado.
+export const assumptionText = ({ kind, assessor = "jev" }: Assumption): string => assumptionTexts[kind].replace("{avaliador}", assessorNames[assessor]);
+
+const assumptionTexts: Record<Assumption["kind"], string> = {
   inapplicable: "Ponto inaplicável",
   absence: "Ausência registrada",
   clarification: "Esclarecimento de conflito",
-  confirmed_against_assessment: "Confirmada contra a Avaliação do Jev",
-  confirmed_without_assessment: "Confirmada sem Avaliação (Jev em falha)",
-  plan_element_kept: "Elemento do plano mantido contra o Jev",
+  confirmed_against_assessment: "Confirmada contra a Avaliação do {avaliador}",
+  confirmed_without_assessment: "Confirmada sem Avaliação ({avaliador} em falha)",
+  plan_element_kept: "Elemento do plano mantido contra o {avaliador}",
 };
 
 const historyKindText: Record<HistoryEntry["kind"], string> = {
@@ -174,7 +178,7 @@ function assumptions(report: Report): DocumentNode[] {
     heading(2, "Suposições e esclarecimentos"),
     all.length === 0
       ? paragraph("Nenhuma.", { note: true })
-      : list(all.map((assumption) => [`${assumptionText[assumption.kind]} · Etapa ${assumption.stage}: ${assumption.subject}${assumption.text ? `: ${assumption.text}` : ""}`])),
+      : list(all.map((assumption) => [`${assumptionText(assumption)} · Etapa ${assumption.stage}: ${assumption.subject}${assumption.text ? `: ${assumption.text}` : ""}`])),
   ];
 }
 
@@ -220,7 +224,7 @@ function plan(report: Report): DocumentNode[] {
   return [
     heading(2, "Plano de execução"),
     ...report.executionPlan.flatMap((element) => [
-      paragraph(element.text, { label: `${element.name}${element.compatibility === "kept" ? " · mantido contra o Jev" : ""}` }),
+      paragraph(element.text, { label: `${element.name}${element.compatibility === "kept" ? " · mantido contra a Avaliação" : ""}` }),
       ...(element.justification ? [paragraph(element.justification, { label: "Justificativa", note: true })] : []),
     ]),
   ];

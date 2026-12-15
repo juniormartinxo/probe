@@ -2,7 +2,7 @@ import type { Db } from "../../db/database.ts";
 import { optionAssessmentsOf, optionDecidesAlone, type OptionAssessment, type OptionVerdict } from "../assessments/option-assessments.ts";
 
 // Em que pé está cada par Opção × Restrição: ainda sem Avaliação, com a Avaliação falha ou incerta à
-// espera do usuário, decidido (a Opção cumpre ou viola a Restrição, pelo Jev ou pelo usuário), ou
+// espera do usuário, decidido (a Opção cumpre ou viola a Restrição, pelo avaliador ou pelo usuário), ou
 // superado (a Opção foi descartada ou a Restrição deixou de valer, e o par não conta mais).
 export type OptionPairStatus = "not_assessed" | "assessment_failed" | "awaiting_decision" | "complies" | "violates" | "superseded";
 
@@ -15,7 +15,7 @@ export interface OptionConstraintPair {
   constraint: { id: string; statement: string };
   status: OptionPairStatus;
   // Quem decidiu, quando o par está decidido.
-  decidedBy: "jev" | "user" | null;
+  decidedBy: "assessor" | "user" | null;
   // O julgamento da Avaliação que vale, se ela foi concluída.
   verdict: OptionVerdict | null;
 }
@@ -23,8 +23,8 @@ export interface OptionConstraintPair {
 export type OptionCheckStatus = "not_assessed" | "assessment_failed" | "awaiting_decision" | "decided";
 
 // Verificação de viabilidade: os pares de Opções aceitas e Restrições em vigor que ainda não tinham
-// sido avaliados, e as Avaliações de violação do Jev sobre eles, na ordem; a última é a que vale. Fica
-// sem decisão enquanto algum par que ainda conta espera o Jev ou o usuário.
+// sido avaliados, e as Avaliações de violação sobre eles, na ordem; a última é a que vale. Fica
+// sem decisão enquanto algum par que ainda conta espera o avaliador ou o usuário.
 export interface OptionCheck {
   id: string;
   createdAt: Date;
@@ -90,7 +90,7 @@ export async function optionChecksOf(db: Db, processId: string): Promise<OptionC
       .map((row): OptionConstraintPair => {
         const verdict = last?.verdicts.find((item) => item.pairId === row.id) ?? null;
         const decision = decisions.find((item) => item.pairId === row.id);
-        const decided = (violates: boolean, decidedBy: "jev" | "user") =>
+        const decided = (violates: boolean, decidedBy: "assessor" | "user") =>
           ({ status: violates ? "violates" : "complies", decidedBy }) as const;
         const state =
           row.discardedAt !== null || row.withdrawnAt !== null
@@ -102,7 +102,7 @@ export async function optionChecksOf(db: Db, processId: string): Promise<OptionC
                 : last.status === "failed"
                   ? ({ status: "assessment_failed", decidedBy: null } as const)
                   : verdict && optionDecidesAlone(verdict)
-                    ? decided(verdict.choice === "yes", "jev")
+                    ? decided(verdict.choice === "yes", "assessor")
                     : ({ status: "awaiting_decision", decidedBy: null } as const);
         return {
           id: row.id,

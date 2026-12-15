@@ -212,7 +212,7 @@ export function answers({
       });
       if (!recorded.ok || recorded.answerVersion.number === 1) return recorded;
       await afterChange(processId, questionId);
-      // Sem impacto, segundo o Jev, a síntese do Bloco passa a sustentar a Versão nova.
+      // Sem impacto, segundo o avaliador, a síntese do Bloco passa a sustentar a Versão nova.
       const { answerVersion } = recorded;
       return { ok: true, answerVersion: { ...answerVersion, confirmed: (await confirmedVersionIdsOf(db, [answerVersion.id])).has(answerVersion.id) } };
     },

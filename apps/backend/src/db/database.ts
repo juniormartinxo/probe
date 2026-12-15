@@ -2,7 +2,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect, type ColumnType, type Generat
 import pg from "pg";
 import type { AttemptStatus, Operation } from "../modules/ai/ai-requests.ts";
 import type { AnswerType, Cli, CliModel, FailureReason } from "../modules/ai/assistant.ts";
-import type { AssessmentChoice, AssessorFailureReason } from "../modules/assessments/assessor.ts";
+import type { AssessmentChoice, AssessorFailureReason, AssessorId } from "../modules/assessments/assessor.ts";
 import type { AssessmentType } from "../modules/assessments/stage-assessments.ts";
 import type { OptionOrigin } from "../modules/process/options.ts";
 import type { PendencyReason, PendencyResolution } from "../modules/process/pendencies.ts";
@@ -161,7 +161,7 @@ export interface PendencyTable {
   answerVersionId: string | null;
   constraintRevisionId: Generated<string | null>;
   impactAssessmentId: string | null;
-  openedBy: "jev" | "user" | null;
+  openedBy: "assessor" | "user" | null;
   blockId: string | null;
   stage: Stage | null;
   // Só nas de conflito: o par de respostas e a Avaliação de conflito que a originou; o esclarecimento,
@@ -212,8 +212,9 @@ export interface ConflictAssessmentTable {
   processId: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   analyzedConstraintIds: Generated<string[]>;
   analyzedPreferenceIds: Generated<string[]>;
@@ -242,8 +243,9 @@ export interface StageAssessmentTable {
   processId: string;
   stage: Stage;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   analyzedConstraintIds: Generated<string[]>;
   analyzedPreferenceIds: Generated<string[]>;
@@ -283,8 +285,9 @@ export interface ImpactAssessmentTable extends ConfirmationColumns {
   constraintRevisionId: Generated<string | null>;
   analyzedAnswerVersionIds: Generated<string[]>;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -348,8 +351,9 @@ export interface OptionAssessmentTable {
   processId: string;
   checkId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   failureReason: AssessorFailureReason | null;
   message: string | null;
@@ -418,8 +422,9 @@ export interface PlanAssessmentTable {
   elementId: string;
   chosenOptionId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -452,6 +457,13 @@ export interface ModelCatalogTable {
   cli: Cli;
   models: ColumnType<CliModel[], string, string>;
   syncedAt: ColumnType<Date, Date, Date>;
+}
+
+// Linha única: o avaliador ativo. Sem linha, o Jev.
+export interface AssessorSettingsTable {
+  id: Generated<boolean>;
+  assessor: AssessorId;
+  updatedAt: Generated<Date>;
 }
 
 // Finalização: o conjunto confirmado e o relatório congelados, com a impressão digital da Revisão final.
@@ -529,6 +541,7 @@ export interface Database {
   derivations: DerivationTable;
   derivationCopies: DerivationCopyTable;
   settings: SettingsTable;
+  assessorSettings: AssessorSettingsTable;
 }
 
 export type Db = Kysely<Database>;

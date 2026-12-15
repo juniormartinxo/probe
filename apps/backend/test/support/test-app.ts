@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app.ts";
 import { createDatabase, type Db } from "../../src/db/database.ts";
 import type { Assistant } from "../../src/modules/ai/assistant.ts";
-import type { Assessor } from "../../src/modules/assessments/assessor.ts";
+import type { Assessor, AssessorId } from "../../src/modules/assessments/assessor.ts";
 import { testDatabaseUrl } from "./database-url.ts";
 import { FakeAssessor } from "./fake-assessor.ts";
 import { FakeAssistant } from "./fake-assistant.ts";
@@ -16,12 +16,17 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function createTestApp(options: { assistant?: Assistant; assessor?: Assessor } = {}): Promise<TestApp> {
+// `assessor`: o ativo, enquanto nenhum outro é escolhido (o Jev).
+export async function createTestApp({
+  assistant = new FakeAssistant(),
+  assessor = new FakeAssessor(),
+  assessors = {},
+}: { assistant?: Assistant; assessor?: Assessor; assessors?: Partial<Record<AssessorId, Assessor>> } = {}): Promise<TestApp> {
   const db = createDatabase(testDatabaseUrl());
   const app = buildApp({
     db,
-    assistant: options.assistant ?? new FakeAssistant(),
-    assessor: options.assessor ?? new FakeAssessor(),
+    assistant,
+    assessors: { jev: assessor, clef: new FakeAssessor({ id: "clef" }), decisions: new FakeAssessor({ id: "decisions" }), ...assessors },
     defaultAiModel: TEST_MODEL,
   });
   await app.ready();
@@ -36,7 +41,7 @@ export async function createTestApp(options: { assistant?: Assistant; assessor?:
 }
 
 export async function resetDatabase(db: Db): Promise<void> {
-  await sql`truncate table processes, settings, model_catalogs cascade`.execute(db);
+  await sql`truncate table processes, settings, model_catalogs, assessor_settings cascade`.execute(db);
 }
 
 export async function waitFor(condition: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {

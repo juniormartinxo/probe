@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { ComparisonCells, DecisionSummary, ItemStatement, OptionViability, OriginChange, Report, ReportAssumption, ReportHistoryEntry, ReportStage } from "@/api";
+import { assessorName } from "@/assessor";
 import { dimensions } from "@/components/balancing";
 import { itemDetails } from "@/components/constraints-and-preferences";
 import { KeepWords } from "@/components/keep-words";
@@ -20,13 +21,17 @@ const questionStatusText: Record<ReportStage["blocks"][number]["questions"][numb
   unanswered: "sem resposta",
 };
 
-const assumptionText: Record<ReportAssumption["kind"], string> = {
+// Sem avaliador gravado, era o Jev: só havia ele quando o relatório foi congelado.
+const assumptionText = ({ kind, assessor = "jev" }: ReportAssumption): string =>
+  assumptionTexts[kind].replace("{avaliador}", assessorName(assessor));
+
+const assumptionTexts: Record<ReportAssumption["kind"], string> = {
   inapplicable: "Ponto inaplicável",
   absence: "Ausência registrada",
   clarification: "Esclarecimento de conflito",
-  confirmed_against_assessment: "Confirmada contra a Avaliação do Jev",
-  confirmed_without_assessment: "Confirmada sem Avaliação (Jev em falha)",
-  plan_element_kept: "Elemento do plano mantido contra o Jev",
+  confirmed_against_assessment: "Confirmada contra a Avaliação do {avaliador}",
+  confirmed_without_assessment: "Confirmada sem Avaliação ({avaliador} em falha)",
+  plan_element_kept: "Elemento do plano mantido contra o {avaliador}",
 };
 
 const historyKindText: Record<ReportHistoryEntry["kind"], string> = {
@@ -253,7 +258,7 @@ export function PlanSection({ report }: { report: Report }) {
           <li key={element.key}>
             <p className="text-muted-foreground text-xs">
               {element.name}
-              {element.compatibility === "kept" && " · mantido contra o Jev"}
+              {element.compatibility === "kept" && " · mantido contra a Avaliação"}
             </p>
             <p className="whitespace-pre-wrap">{element.text}</p>
             {element.justification && <p className="text-muted-foreground">Justificativa: {element.justification}</p>}
@@ -358,7 +363,7 @@ function AssumptionsSection({ report }: { report: Report }) {
           {report.assumptionsAndClarifications.map((assumption, index) => (
             <li key={index}>
               <span className="text-muted-foreground">
-                {assumptionText[assumption.kind]} · Etapa {assumption.stage}:{" "}
+                {assumptionText(assumption)} · Etapa {assumption.stage}:{" "}
               </span>
               {assumption.subject}
               {assumption.text && <span className="text-muted-foreground">: {assumption.text}</span>}

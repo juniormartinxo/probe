@@ -17,7 +17,7 @@ O PROBE conduz uma decisão pelas cinco etapas do framework (Problema, Restriç�
 
 ## Positioning
 
-O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev julga com probabilidades e confiança, e só o usuário confirma. Nenhuma sugestão vira fato sozinha.
+O método é garantido pela aplicação, não por um prompt. A IA sugere, o avaliador julga com probabilidades e confiança, e só o usuário confirma. Nenhuma sugestão vira fato sozinha.
 
 ## Operating Context
 
@@ -27,7 +27,7 @@ O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev 
 
 ## Capabilities and Constraints
 
-- Três vozes sempre distinguíveis: a IA (sugestão), o Jev (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
+- Três vozes sempre distinguíveis: a IA (sugestão), o avaliador (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
 - Estados que precisam ser achados rápido: Etapa atual, Pontos abertos, Pendências (informação desconhecida, reavaliação, conflito), Opção inviável e o que bloqueia a Confirmação.
 - Confiança abaixo de 0,7 nunca decide sozinha.
 - Um Processo finalizado é somente leitura; dá para exportar, reconsiderar ou desdobrar.
@@ -49,7 +49,7 @@ O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev 
 ## Product Principles
 
 1. O próximo passo e o que o bloqueia aparecem antes do histórico.
-2. Dá para ver sempre quem disse o quê: IA, Jev ou usuário.
+2. Dá para ver sempre quem disse o quê: IA, avaliador ou usuário.
 3. Incerteza é mostrada, não escondida.
 4. O registro é o produto: o relatório merece o mesmo cuidado que o fluxo.
 

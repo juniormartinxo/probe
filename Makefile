@@ -4,7 +4,8 @@
 # o executor e os testes. Precedência, igual em todos eles: ambiente (ou linha de comando) >
 # .env.local > padrão.
 PROBE_SETTINGS := PROBE_BACKEND_PORT PROBE_DB_PORT PROBE_EXECUTOR_PORT PROBE_EXECUTOR_HOST PROBE_EXECUTOR_TOKEN \
-  PROBE_EXECUTOR_TIMEOUT_MS PROBE_CLAUDE_MODEL TYPESAFE_API_KEY JEV_MODEL PROBE_JEV_TIMEOUT_MS
+  PROBE_EXECUTOR_TIMEOUT_MS PROBE_CLAUDE_MODEL TYPESAFE_API_KEY JEV_MODEL \
+  CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CLEF_MODEL OPENAI_API_KEY DECISIONS_MODEL PROBE_ASSESSOR_TIMEOUT_MS
 $(foreach v,$(PROBE_SETTINGS),$(eval PROBE_FROM_ENV_$(v) := $(value $(v))))
 -include .env.local
 $(foreach v,$(PROBE_SETTINGS),$(if $(PROBE_FROM_ENV_$(v)),$(eval $(v) := $(PROBE_FROM_ENV_$(v)))))
@@ -17,9 +18,14 @@ export PROBE_CLAUDE_MODEL ?= sonnet
 # Sem padrão: o executor não sobe sem a credencial técnica, que o backend também recebe.
 export PROBE_EXECUTOR_TOKEN
 export JEV_MODEL ?= jev-latest
-export PROBE_JEV_TIMEOUT_MS ?= 60000
-# Sem padrão: sem a chave, as Avaliações do Jev falham com a explicação e a Etapa pode ser confirmada sem Avaliação.
+export CLEF_MODEL ?= clef
+export DECISIONS_MODEL ?= gpt-6-luna
+export PROBE_ASSESSOR_TIMEOUT_MS ?= 60000
+# Sem padrão: sem a credencial do avaliador ativo, as Avaliações falham com a explicação e a Etapa pode ser confirmada sem Avaliação.
 export TYPESAFE_API_KEY
+export CLOUDFLARE_ACCOUNT_ID
+export CLOUDFLARE_API_TOKEN
+export OPENAI_API_KEY
 
 COMPOSE ?= docker compose
 PNPM ?= pnpm
@@ -46,7 +52,10 @@ help:
 	  'Conta de cada CLI: a autenticada no host; para outra, inicie com CLAUDE_CONFIG_DIR, CODEX_HOME ou GROK_HOME.' \
 	  'Modelo do claude: PROBE_CLAUDE_MODEL (padrão sonnet) vale até ser escolhido outro na página de configuração.' \
 	  'CLI e modelos das outras CLIs (codex, grok, agy): escolhidos na página de configuração.' \
-	  'Jev: TYPESAFE_API_KEY (chave da API), JEV_MODEL (padrão jev-latest) e PROBE_JEV_TIMEOUT_MS (padrão 60000).' \
+	  'Avaliadores (o ativo se escolhe na página de configuração; prazo em PROBE_ASSESSOR_TIMEOUT_MS, padrão 60000):' \
+	  '  Jev: TYPESAFE_API_KEY e JEV_MODEL (padrão jev-latest).' \
+	  '  Clef: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN e CLEF_MODEL (padrão clef).' \
+	  '  Decisions: OPENAI_API_KEY e DECISIONS_MODEL (padrão gpt-6-luna).' \
 	  'Precedência: ambiente ou linha de comando > .env.local > padrão (vale também para o Vite e os testes).'
 
 node_modules/.modules.yaml: package.json pnpm-lock.yaml pnpm-workspace.yaml $(wildcard apps/*/package.json)

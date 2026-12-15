@@ -327,7 +327,7 @@ describe("Withdrawing the last Constraint or Preference", () => {
   });
 });
 
-describe("Jev Assessment and Confirmation of Stage R", () => {
+describe("Assessment and Confirmation of Stage R", () => {
   it("leaves the Assessment of Stage P valid when Constraints and Preferences are registered in R", async () => {
     const { id } = await api.processInStageR();
 
@@ -448,7 +448,7 @@ describe("Going back to Stage P while in Stage R", () => {
     const process = await api.getProcess(id);
     expect(process.currentStage).toBe("R");
     const changed = process.blocks.find((block: { id: string }) => block.id === blockP.id).questions[0];
-    // Sem impacto, segundo o Jev, a síntese do Bloco passa a sustentar a Versão nova.
+    // Sem impacto, segundo o avaliador, a síntese do Bloco passa a sustentar a Versão nova.
     expect(changed.answer.current).toMatchObject({ id: response.json().answerVersion.id, confirmed: true });
     expect(changed.answer.previous).toEqual([confirmed]);
     // A IA passa a receber de P a resposta que vale.

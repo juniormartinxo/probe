@@ -182,7 +182,7 @@ describe("The Finalization", () => {
   it("is refused when something changed between the final review and the confirmation", async () => {
     const { id } = await processReadyForFinalReview();
     const review = await reviewed(id);
-    // Em outra aba, uma Versão nova de uma resposta (sem impacto, segundo o Jev).
+    // Em outra aba, uma Versão nova de uma resposta (sem impacto, segundo o avaliador).
     const { questionId, versionId } = await firstQuestionOfP(id);
     expect((await api.answer(id, questionId, { selectedChoices: [1], basedOnVersionId: versionId })).statusCode).toBe(201);
 

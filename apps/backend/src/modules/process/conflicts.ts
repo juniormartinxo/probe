@@ -2,7 +2,15 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../../db/database.ts";
 import { listAiRequests, type AiRequestRunner } from "../ai/ai-requests.ts";
 import type { Assistant, Cli, GeneratedResolutionQuestion, ResolutionQuestionInput } from "../ai/assistant.ts";
-import { failureOnThrow, type Assessor, type AssessorOutcome, type ConflictInput, type Verdict } from "../assessments/assessor.ts";
+import {
+  type ActiveAssessor,
+  type Assessor,
+  assessorColumns,
+  type AssessorOutcome,
+  type ConflictInput,
+  failureOnThrow,
+  type Verdict,
+} from "../assessments/assessor.ts";
 import {
   conflictAssessmentsOf,
   conflictDecidesAlone,
@@ -36,7 +44,7 @@ import { lockOpenProcess } from "./process.ts";
 import type { Stage } from "./stage.ts";
 
 // Em que pé está cada par: ainda sem Avaliação, com a Avaliação falha ou incerta à espera do usuário,
-// sem conflito segundo o Jev, descartado pelo usuário, com a Pendência de conflito aberta ou resolvida,
+// sem conflito segundo o avaliador, descartado pelo usuário, com a Pendência de conflito aberta ou resolvida,
 // ou superado (uma das respostas já tem uma Versão mais nova, e o par deixou de valer).
 export type ConflictPairStatus =
   | "not_assessed"
@@ -60,8 +68,8 @@ export interface ConflictPair extends Omit<ConflictPairRef, "checkId"> {
 export type ConflictCheckStatus = "not_assessed" | "assessment_failed" | "awaiting_decision" | "decided";
 
 // Verificação de conflito: as respostas recém-confirmadas, em pares entre si e com as já confirmadas,
-// e as Avaliações de conflito do Jev sobre eles, na ordem; a última é a que vale. Fica sem decisão
-// enquanto algum par que ainda vale espera o Jev ou o usuário.
+// e as Avaliações de conflito sobre eles, na ordem; a última é a que vale. Fica sem decisão
+// enquanto algum par que ainda vale espera o avaliador ou o usuário.
 export interface ConflictCheck {
   id: string;
   createdAt: Date;
@@ -89,7 +97,7 @@ export type ConflictConstraintRevisionError = PendencyError | ConstraintRevision
 
 export type ResolutionQuestionError = PendencyError | "attempt_in_progress" | "resolution_question_generated" | "cli_model_not_configured";
 
-// O que o usuário decide sobre pares em que o Jev não teve certeza ou não respondeu, sobre a
+// O que o usuário decide sobre pares em que o avaliador não teve certeza ou não respondeu, sobre a
 // Avaliação que ele viu: abrir a Pendência de conflito ou descartar o conflito.
 export interface ConflictDecision {
   conflictAssessmentId: string;
@@ -258,28 +266,28 @@ async function openConflictPendency(trx: Db, processId: string, pendencyId: stri
 // dela sobre as Confirmações de Etapa. Não lança.
 export function conflicts(deps: {
   db: Db;
-  assessor: Assessor;
+  activeAssessor: ActiveAssessor;
   assistant: Assistant;
   runner: AiRequestRunner;
   settings: SettingsModule;
   log: FastifyBaseLogger;
   afterConstraintRevision: (processId: string) => Promise<void>;
 }): Conflicts {
-  const { db, assessor, assistant, runner, settings, log, afterConstraintRevision } = deps;
+  const { db, activeAssessor, assistant, runner, settings, log, afterConstraintRevision } = deps;
 
   // Um julgamento válido para cada par, ou a falha, qualquer que seja o Assessor.
-  async function judge(input: ConflictInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
+  async function judge(assessor: Assessor, input: ConflictInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
     const outcome = await failureOnThrow(() => assessor.assessConflicts(input));
     if (outcome.status !== "completed") return outcome;
     for (const { key } of input.pairs) {
       const verdict = outcome.result[key];
-      const problem = verdict ? verdictProblem(verdict) : "O Jev não julgou todos os pares.";
+      const problem = verdict ? verdictProblem(verdict) : "O avaliador não julgou todos os pares.";
       if (problem) return { status: "failed", reason: "invalid_output", message: problem };
     }
     return outcome;
   }
 
-  // Chama o Jev fora da transação (o Processo não fica travado enquanto ele responde) e grava a
+  // Chama o avaliador fora da transação (o Processo não fica travado enquanto ele responde) e grava a
   // Avaliação. Um `yes` confiante abre a Pendência de conflito do par, se ele ainda vale.
   async function assess(processId: string, checkId: string): Promise<{ ok: true } | { ok: false; error: CheckError }> {
     const pairs = (await conflictPairsOf(db, processId)).filter((pair) => pair.checkId === checkId);
@@ -290,7 +298,8 @@ export function conflicts(deps: {
       clarifications: await clarificationsOf(db, processId),
       pairs: pairs.map((pair) => ({ key: pairKey(pair.position), answer: conflictingAnswerOf(pair.answer), other: conflictingAnswerOf(pair.other) })),
     };
-    const outcome = await judge(input);
+    const assessor = await activeAssessor();
+    const outcome = await judge(assessor, input);
 
     const saved = await db.transaction().execute(async (trx) => {
       const locked = await lockOpenProcess(trx, processId);
@@ -300,14 +309,10 @@ export function conflicts(deps: {
         .values({
           processId,
           checkId,
-          status: outcome.status,
-          requestedModel: assessor.model,
-          jevModel: outcome.status === "completed" ? outcome.model : null,
+          ...assessorColumns(outcome, assessor),
           rubricRevision: CONFLICT_RUBRIC_REVISION,
           analyzedConstraintIds: items.constraints.map((item) => item.id),
           analyzedPreferenceIds: items.preferences.map((item) => item.id),
-          failureReason: outcome.status === "failed" ? outcome.reason : null,
-          message: outcome.status === "failed" ? outcome.message : null,
         })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -336,7 +341,7 @@ export function conflicts(deps: {
             questionId: pair.answer.question.id,
             conflictPairId: pair.id,
             conflictAssessmentId: id,
-            openedBy: "jev",
+            openedBy: "assessor",
           })
           .returning("id")
           .executeTakeFirstOrThrow();

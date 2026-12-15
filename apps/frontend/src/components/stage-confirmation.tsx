@@ -5,7 +5,7 @@ import {
   requestStageAssessment,
   type Assessment,
   type AssessmentChoice,
-  type AssessorFailureReason,
+  type AssessorId,
   type ProcessDetail,
   type Stage,
   type StageAssessment,
@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { assessmentProblem, assessorName } from "@/assessor";
 import { formatDate } from "@/lib/format";
 import { anchors } from "@/process-progress";
 import { stageName, stages } from "@/stages";
@@ -27,34 +28,25 @@ const choiceText: Record<AssessmentChoice, string> = {
   insufficient: "informação insuficiente",
 };
 
-export const failureText: Record<AssessorFailureReason, string> = {
-  jev_not_configured: "A chave do Jev não está configurada no backend.",
-  jev_unavailable: "O Jev está indisponível.",
-  jev_unauthenticated: "O Jev recusou a chave configurada.",
-  jev_rate_limited: "O Jev atingiu o limite de uso.",
-  jev_error: "O Jev recusou a Avaliação.",
-  invalid_output: "A resposta do Jev veio fora do formato esperado.",
-};
-
 const confirmErrorText: Record<string, string> = {
   open_stage_points: "Ainda há Pontos abertos nesta Etapa.",
   blocking_pendencies: "Há Pendências abertas que bloqueiam esta Etapa. Resolva-as antes de confirmar.",
   undecided_reassessments: "Há revisões sem decisão sobre o impacto de uma mudança. Decida-as antes de confirmar.",
-  undecided_conflicts: "Há respostas cuja compatibilidade ainda espera o Jev ou a sua decisão. Decida antes de confirmar.",
+  undecided_conflicts: "Há respostas cuja compatibilidade ainda espera o avaliador ou a sua decisão. Decida antes de confirmar.",
   unknown_assessment: "Há uma Avaliação mais recente do que a que você viu. Confira-a antes de confirmar.",
   assessment_outdated: "As respostas ou os Pontos mudaram depois da Avaliação. Peça uma Avaliação nova.",
-  assessment_required: "Peça a Avaliação do Jev antes de confirmar.",
-  justification_required: "Diga por que você confirma contra a Avaliação do Jev.",
+  assessment_required: "Peça a Avaliação antes de confirmar.",
+  justification_required: "Diga por que você confirma contra a Avaliação.",
   stage_not_current: "Esta Etapa já não é a atual.",
   pending_option_suggestions: "Há sugestões de Opção da IA sem resposta sua, ou uma proposta em andamento. Aceite ou descarte cada uma antes de confirmar.",
-  undecided_options: "Há Opções cuja viabilidade ainda espera o Jev ou a sua decisão. Decida antes de confirmar.",
+  undecided_options: "Há Opções cuja viabilidade ainda espera o avaliador ou a sua decisão. Decida antes de confirmar.",
   no_viable_option: "Nenhuma Opção aceita atende às Restrições. Veja os impedimentos nas Opções.",
   choice_required: "Registre a sua Escolha, com o motivo de cada descarte, antes de confirmar.",
   chosen_option_not_viable: "A Opção escolhida deixou de ser viável. Registre uma nova Escolha.",
   discard_reasons_required: "Há uma Opção viável sem motivo de descarte na Escolha. Registre a Escolha de novo.",
   execution_plan_incomplete: "Escreva os três elementos do plano de execução antes de confirmar.",
   undecided_plan_compatibility:
-    "Há elementos do plano cuja compatibilidade com a Escolha ainda espera o Jev ou a sua decisão. Decida antes de confirmar.",
+    "Há elementos do plano cuja compatibilidade com a Escolha ainda espera o avaliador ou a sua decisão. Decida antes de confirmar.",
   execution_confirmed: "A Etapa E já foi confirmada.",
 };
 
@@ -92,9 +84,9 @@ function planProblem(process: ProcessDetail): string | null {
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-// Confirmação da Etapa atual, quando nenhum Ponto está aberto: o Jev avalia cada Ponto coberto a
+// Confirmação da Etapa atual, quando nenhum Ponto está aberto: o avaliador julga cada Ponto coberto a
 // partir das respostas confirmadas, a Avaliação aparece ao lado da sugestão da IA e só o usuário
-// confirma, mesmo contra o Jev (com justificativa) ou sem ele, se estiver indisponível.
+// confirma, mesmo contra o avaliador (com justificativa) ou sem ele, se estiver indisponível.
 export function StageConfirmationPanel({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   const stage = process.currentStage;
   const latest = process.stageAssessments.filter((item) => item.stage === stage).at(-1) ?? null;
@@ -135,7 +127,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
     try {
       await requestStageAssessment(process.id, stage);
     } catch {
-      setError("Não foi possível pedir a Avaliação do Jev.");
+      setError("Não foi possível pedir a Avaliação.");
     } finally {
       setAssessing(false);
       onChange();
@@ -170,7 +162,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
     <StepSection
       id={anchors.confirmation}
       title={`Confirmação da Etapa ${stage} · ${stageName(stage)}`}
-      description="Todos os Pontos estão cobertos ou inaplicáveis. O Jev avalia se as respostas confirmadas cobrem cada Ponto; a Avaliação informa, e quem confirma é você."
+      description="Todos os Pontos estão cobertos ou inaplicáveis. O avaliador julga se as respostas confirmadas cobrem cada Ponto; a Avaliação informa, e quem confirma é você."
     >
       {unknown.length > 0 && (
         <p className="text-destructive text-sm">
@@ -202,7 +194,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
 
       {!toAssess ? (
         <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-sm">Nenhum Ponto foi coberto por Bloco: não há cobertura para o Jev avaliar.</p>
+          <p className="text-muted-foreground text-sm">Nenhum Ponto foi coberto por Bloco: não há cobertura para o avaliador avaliar.</p>
           <div>
             <Button size="lg" disabled={busy || blocking.length > 0} onClick={() => confirm()}>
               {confirmLabel}
@@ -211,9 +203,9 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
         </div>
       ) : latest === null ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground text-sm">Peça a Avaliação do Jev para ver a opinião dele ao lado da sugestão da IA.</p>
+          <p className="text-muted-foreground text-sm">Peça a Avaliação para ver a opinião do avaliador ao lado da sugestão da IA.</p>
           <Button disabled={busy} onClick={assess}>
-            {assessing ? "Avaliando…" : "Pedir Avaliação do Jev"}
+            {assessing ? "Avaliando…" : "Pedir Avaliação"}
           </Button>
         </div>
       ) : latest.outdated ? (
@@ -241,8 +233,8 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`stage-justification-${stage}`} className="text-xs font-normal">
               {against
-                ? "O Jev não confirma a cobertura de algum Ponto. Você pode confirmar mesmo assim; diga por quê (obrigatório)."
-                : "Justificativa (opcional), se quiser registrar por que confirma, por exemplo quando IA e Jev discordam."}
+                ? `O ${assessorName(latest.assessor)} não confirma a cobertura de algum Ponto. Você pode confirmar mesmo assim; diga por quê (obrigatório).`
+                : `Justificativa (opcional), se quiser registrar por que confirma, por exemplo quando IA e ${assessorName(latest.assessor)} discordam.`}
             </Label>
             <Textarea
               id={`stage-justification-${stage}`}
@@ -286,10 +278,10 @@ function FailedAssessment({
 }) {
   return (
     <Callout tone="waiting">
-      <p className="font-semibold">{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
+      <p className="font-semibold">{assessmentProblem(assessment)}</p>
       {assessment.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{assessment.message}</p>}
       <p className="text-muted-foreground text-xs">
-        Você pode tentar de novo ou confirmar a Etapa sem Avaliação; a Confirmação registra que o Jev não avaliou.
+        Você pode tentar de novo ou confirmar a Etapa sem Avaliação; a Confirmação registra que o {assessorName(assessment.assessor)} não avaliou.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" disabled={busy} onClick={onRetry}>
@@ -303,30 +295,30 @@ function FailedAssessment({
   );
 }
 
-// Cada Ponto com a sugestão da IA e a Avaliação do Jev lado a lado, sem limiar: a confiança aparece
+// Cada Ponto com a sugestão da IA e a Avaliação lado a lado, sem limiar: a confiança aparece
 // como veio, alta ou baixa.
 function AssessmentList({ assessment }: { assessment: StageAssessment }) {
   return (
     <div className="flex flex-col gap-3">
       <ul className="divide-y border-y">
         {assessment.assessments.map((item) => (
-          <AssessmentItem key={item.stagePoint.key} item={item} />
+          <AssessmentItem key={item.stagePoint.key} item={item} assessor={assessment.assessor} />
         ))}
       </ul>
       <p className="text-muted-foreground text-xs">
-        Avaliado em {formatDate(assessment.createdAt)} · modelo {assessment.jevModel} · rubrica {assessment.rubricRevision}
+        Avaliado em {formatDate(assessment.createdAt)} pelo {assessorName(assessment.assessor)} · modelo {assessment.assessorModel} · rubrica {assessment.rubricRevision}
       </p>
     </div>
   );
 }
 
-function AssessmentItem({ item }: { item: Assessment }) {
+function AssessmentItem({ item, assessor }: { item: Assessment; assessor: AssessorId }) {
   return (
     <li className="flex flex-col gap-3 py-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-lg leading-tight font-bold">{item.stagePoint.name}</h4>
-        {item.disagreesWithAi && <Badge variant="warning">IA e Jev discordam</Badge>}
-        {item.disagreesWithCoverage && <Badge variant="destructive">Jev não confirma a cobertura</Badge>}
+        {item.disagreesWithAi && <Badge variant="warning">IA e {assessorName(assessor)} discordam</Badge>}
+        {item.disagreesWithCoverage && <Badge variant="destructive">{assessorName(assessor)} não confirma a cobertura</Badge>}
       </div>
       <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
         <div className="flex flex-col items-start gap-1.5">
@@ -340,7 +332,7 @@ function AssessmentItem({ item }: { item: Assessment }) {
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Badge variant="outline">Avaliação do Jev</Badge>
+          <Badge variant="outline">Avaliação do {assessorName(assessor)}</Badge>
           <p>
             <span className="font-semibold">{choiceText[item.choice]}</span> · confiança {percent(item.confidence)}
           </p>
@@ -364,7 +356,7 @@ export function ConfirmedStage({ process, stage }: { process: ProcessDetail; sta
       {confirmation.justification && <p className="max-w-[72ch] whitespace-pre-wrap">Justificativa: {confirmation.justification}</p>}
       {shown && (
         <details>
-          <summary>Avaliação do Jev</summary>
+          <summary>Avaliação do {assessorName(shown.assessor)}</summary>
           <div className="mt-3">
             <AssessmentList assessment={shown} />
           </div>

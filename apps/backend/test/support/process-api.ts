@@ -149,14 +149,14 @@ export function processApi(current: () => TestApp) {
     return { id, block };
   }
 
-  // Pede a Avaliação do Jev da Etapa e devolve a Avaliação gravada.
+  // Pede a Avaliação da Etapa e devolve a Avaliação gravada.
   async function assess(id: string, stage = "P") {
     const response = await requestAssessment(id, stage);
     expect(response.statusCode).toBe(201);
     return response.json().stageAssessment;
   }
 
-  // Processo com a Etapa P confirmada (com a Avaliação do Jev): a Etapa R é a atual.
+  // Processo com a Etapa P confirmada (com a Avaliação): a Etapa R é a atual.
   async function processInStageR(options: Start = {}) {
     const { id, block } = await processWithClosedPoints(options);
     const stageAssessment = await assess(id);
@@ -230,7 +230,7 @@ export function processApi(current: () => TestApp) {
   const recordElement = (id: string, element: string, payload: Record<string, unknown>) =>
     inject({ method: "POST", url: `/api/processes/${id}/execution-plan/${element}`, payload });
 
-  // Registra os três elementos, cada um avaliado compatível pelo Jev falso, salvo roteiro.
+  // Registra os três elementos, cada um avaliado compatível pelo avaliador falso, salvo roteiro.
   async function recordPlan(id: string) {
     for (const [element, text] of [
       ["first_step", firstStep],

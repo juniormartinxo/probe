@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../../db/database.ts";
-import type { Assessor, ConstraintImpactInput } from "../assessments/assessor.ts";
+import type { ActiveAssessor, ConstraintImpactInput } from "../assessments/assessor.ts";
 import {
   decidesAlone,
   impactAssessmentsOf,
@@ -35,7 +35,7 @@ export interface ConstraintReassessment {
   pendencyId: string | null;
 }
 
-// O que o usuário decide quando o Jev não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
+// O que o usuário decide quando o avaliador não teve certeza ou não respondeu, sobre a Avaliação que ele viu.
 export interface ConstraintImpactDecision {
   constraintRevisionId: string;
   stage: Stage;
@@ -155,7 +155,7 @@ async function openPendency(
   trx: Db,
   processId: string,
   { constraintRevisionId, stage, impactAssessmentId }: { constraintRevisionId: string; stage: Stage; impactAssessmentId: string },
-  openedBy: "jev" | "user",
+  openedBy: "assessor" | "user",
 ): Promise<string> {
   const { id } = await trx
     .insertInto("pendencies")
@@ -177,14 +177,14 @@ async function openPendency(
 
 export function constraintReassessments({
   db,
-  assessor,
+  activeAssessor,
   log,
 }: {
   db: Db;
-  assessor: Assessor;
+  activeAssessor: ActiveAssessor;
   log: FastifyBaseLogger;
 }): ConstraintReassessments {
-  // O que o Jev recebe: a Confirmação da Etapa como está e a revisão.
+  // O que o avaliador recebe: a Confirmação da Etapa como está e a revisão.
   async function inputOf(processId: string, { confirmation, revision }: ConstraintReassessment) {
     const process = await db.selectFrom("processes").select(["id", "stagePointsVersion"]).where("id", "=", processId).executeTakeFirstOrThrow();
     const impacted = await impactedConfirmationOf(db, process, confirmation);
@@ -201,13 +201,14 @@ export function constraintReassessments({
     return { input, analyzedAnswerVersionIds: impacted.analyzedAnswerVersionIds };
   }
 
-  // Chama o Jev fora da transação e grava a Avaliação. Com `yes` ou `no` confiantes, o julgamento
+  // Chama o avaliador fora da transação e grava a Avaliação. Com `yes` ou `no` confiantes, o julgamento
   // decide: abre a Pendência ou mantém a Confirmação com a revisão, se a reavaliação ainda estiver aberta.
   async function assess(
     processId: string,
     reassessment: ConstraintReassessment,
   ): Promise<{ ok: true; impactAssessment: ImpactAssessment } | { ok: false; error: ReassessmentError }> {
     const { input, analyzedAnswerVersionIds } = await inputOf(processId, reassessment);
+    const assessor = await activeAssessor();
     const outcome = await judgedImpact(() => assessor.assessConstraintImpact(input));
     const { revision, confirmation } = reassessment;
 
@@ -224,7 +225,7 @@ export function constraintReassessments({
           analyzedAnswerVersionIds,
           blockId: null,
           stage: confirmation.stage,
-          ...impactOutcomeColumns(outcome, assessor.model),
+          ...impactOutcomeColumns(outcome, assessor),
           rubricRevision: CONSTRAINT_IMPACT_RUBRIC_REVISION,
         })
         .returning("id")
@@ -234,7 +235,7 @@ export function constraintReassessments({
       const still = await findConstraintReassessment(trx, processId, revision.id, confirmation.stage);
       if (!still || still.status === "pendency_open") return { ok: true, id } as const;
       if (outcome.result.choice === "yes") {
-        await openPendency(trx, processId, { constraintRevisionId: revision.id, stage: confirmation.stage, impactAssessmentId: id }, "jev");
+        await openPendency(trx, processId, { constraintRevisionId: revision.id, stage: confirmation.stage, impactAssessmentId: id }, "assessor");
       } else {
         await trx
           .insertInto("confirmationConstraintRevisions")

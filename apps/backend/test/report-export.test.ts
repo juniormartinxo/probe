@@ -57,7 +57,7 @@ const sections = [
   "Histórico",
 ];
 
-// Quantas vezes a IA e o Jev foram chamados até agora.
+// Quantas vezes a IA e o avaliador foram chamados até agora.
 const aiCalls = () =>
   [assistant.refinement, assistant.block, assistant.synthesis, assistant.resolutionQuestion, assistant.options, assistant.recommendation, assistant.connection].reduce(
     (total, script) => total + script.attempts.length,
@@ -168,7 +168,7 @@ describe("The PDF export", () => {
 });
 
 describe("Exporting", () => {
-  it("calls neither the AI nor Jev, and gives the same file twice", async () => {
+  it("calls neither the AI nor the assessor, and gives the same file twice", async () => {
     const { id } = await api.finalizedProcess();
     const before = aiCalls();
 
