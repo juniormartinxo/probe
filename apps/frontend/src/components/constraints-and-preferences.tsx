@@ -252,6 +252,12 @@ export function ConstraintRevisionForm({
   const constraintId = constraints.some((item) => item.id === chosen) ? chosen : constraints[0]!.id;
   const [kind, setKind] = useState<ItemKind | "none">("constraint");
   const [statement, setStatement] = useState("");
+  // Escopo e unidade da substituta: até você mexer neles, os da Restrição que está sendo revista.
+  const [editedScope, setEditedScope] = useState<string>();
+  const [editedUnit, setEditedUnit] = useState<string>();
+  const revised = constraints.find((item) => item.id === constraintId)!;
+  const scope = editedScope ?? revised.scope ?? "";
+  const unit = editedUnit ?? revised.unit ?? "";
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -262,10 +268,12 @@ export function ConstraintRevisionForm({
     setError(undefined);
     try {
       await revise(constraintId, {
-        replacement: kind === "none" ? null : { kind, statement, scope: null, unit: null },
+        replacement: kind === "none" ? null : { kind, statement, scope: scope.trim() || null, unit: unit.trim() || null },
         note: note.trim() === "" ? null : note,
       });
       setStatement("");
+      setEditedScope(undefined);
+      setEditedUnit(undefined);
       setNote("");
     } catch (caught) {
       setError((caught instanceof ApiError && caught.code && revisionErrorText[caught.code]) || "Não foi possível rever a Restrição; tente de novo.");
@@ -313,13 +321,25 @@ export function ConstraintRevisionForm({
             <option value="none">Nada: só retirar</option>
           </NativeSelect>
           {kind !== "none" && (
-            <Input
-              aria-label="O que a substituta diz"
-              value={statement}
-              disabled={saving}
-              placeholder="Por exemplo: entregar em cinco semanas"
-              onChange={(event) => setStatement(event.target.value)}
-            />
+            <>
+              <Input
+                aria-label="O que a substituta diz"
+                value={statement}
+                disabled={saving}
+                placeholder="Por exemplo: entregar em cinco semanas"
+                onChange={(event) => setStatement(event.target.value)}
+              />
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={`${idPrefix}-scope`}>Escopo (opcional)</Label>
+                  <Input id={`${idPrefix}-scope`} value={scope} disabled={saving} onChange={(event) => setEditedScope(event.target.value)} />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={`${idPrefix}-unit`}>Unidade (opcional)</Label>
+                  <Input id={`${idPrefix}-unit`} value={unit} disabled={saving} onChange={(event) => setEditedUnit(event.target.value)} />
+                </div>
+              </div>
+            </>
           )}
         </div>
         <div className="flex flex-col gap-1.5">
