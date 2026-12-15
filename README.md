@@ -157,3 +157,7 @@ docs/
 GLOSSARY.md    vocabulário do domínio e o nome de cada conceito no código
 Makefile       todas as operações do projeto
 ```
+
+## Licença
+
+O código do PROBE está sob a [licença MIT](LICENSE). As skills em `.agents/skills/` que vêm de [mattpocock/skills](https://github.com/mattpocock/skills), listadas em `skills-lock.json`, também são MIT e mantêm o [aviso de copyright original](.agents/LICENSE-mattpocock-skills).
