@@ -13,3 +13,7 @@ Relações entre Perguntas só existem depois que as Perguntas são geradas; nã
 ## Adendo (PRB-22): Ausência registrada
 
 Nos Pontos em que "não há" é uma resposta (prazo, sistemas e APIs envolvidos, na Etapa R), o usuário pode registrar explicitamente a ausência. A Ausência registrada conta como cobertura do Ponto sem passar por um Bloco: como o Ponto inaplicável, é uma declaração do usuário, sem resposta para a IA sugerir nem para o Jev avaliar. Quais Pontos admitem ausência é decidido na lista de Pontos da etapa, pela aplicação.
+
+## Adendo: versão 2 da lista
+
+O PROBE serve a decisões de qualquer tipo, e "Sistemas e APIs envolvidos" só fazia sentido nas técnicas. Na versão 2, esse Ponto da Etapa R passa a ser "Pessoas, recursos e sistemas envolvidos", com a mesma chave (`systems_and_apis`): a chave identifica o Ponto no banco e não muda entre versões. Os Processos novos usam a versão 2. Os já criados seguem a versão 1, assim como as Reconsiderações e os Desdobramentos deles, que herdam a lista da origem.

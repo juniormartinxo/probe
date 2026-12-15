@@ -114,7 +114,7 @@ _Code_: `inapplicable`
 _Avoid_: Ponto ignorado, ponto pulado
 
 **Ausência registrada**:
-Registro explícito do usuário de que não há o que um Ponto da etapa pede, como prazo ou sistemas e APIs envolvidos. Conta como cobertura do Ponto, sem Bloco nem justificativa, e só existe nos Pontos que a admitem.
+Registro explícito do usuário de que não há o que um Ponto da etapa pede, como prazo ou pessoas, recursos e sistemas envolvidos. Conta como cobertura do Ponto, sem Bloco nem justificativa, e só existe nos Pontos que a admitem.
 _Code_: `absent`
 _Avoid_: Ponto vazio, sem prazo implícito
 

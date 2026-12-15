@@ -59,7 +59,7 @@ const stageGuidance: Partial<Record<Stage, string>> = {
   R:
     "Nesta Etapa, ajude a pessoa a separar Restrições (condições inegociáveis, que eliminam Opções) de Preferências (desejáveis, mas negociáveis). " +
     "Quando uma resposta envolver prazo, valor, volume ou outro limite, pergunte o escopo a que ele se aplica e a unidade em que é medido " +
-    "(por exemplo, dias úteis ou corridos, por mês ou por ano). Não haver prazo, ou nenhum sistema envolvido, também é uma resposta válida.",
+    "(por exemplo, dias úteis ou corridos, por mês ou por ano). Não haver prazo, ou a solução não depender de outras pessoas, recursos ou sistemas, também é uma resposta válida.",
 };
 
 export const stageGuidanceText = (stage: Stage): string => {

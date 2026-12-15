@@ -32,13 +32,13 @@ async function getProcess(id: string, app = testApp) {
 }
 
 describe("Stage Points", () => {
-  it("are those of version 1 of the list, all still open in Stage P", async () => {
+  it("are those of the current version of the list, all still open in Stage P", async () => {
     const id = await createProcess();
 
     const process = await getProcess(id);
 
     expect(process.currentStage).toBe("P");
-    expect(process.stagePointsVersion).toBe(1);
+    expect(process.stagePointsVersion).toBe(2);
     expect(process.openStagePoints.map((point: { key: string; name: string }) => [point.key, point.name])).toEqual([
       ["real_problem", "Problema real versus sintoma"],
       ["consequence", "Consequência de não resolver"],
