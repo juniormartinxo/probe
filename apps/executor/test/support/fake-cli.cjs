@@ -26,7 +26,11 @@ process.stdin.on("end", () => {
     // Só os nomes: os valores podem ser segredos da máquina que roda os testes.
     envNames: Object.keys(process.env),
   };
-  fs.writeFileSync(path.join(__dirname, "invocation.json"), JSON.stringify(invocation));
+  // Gravado à parte e renomeado: o teste, que espera por `invocation.json` em outro processo, só o vê
+  // completo, nunca criado e ainda vazio.
+  const partial = path.join(__dirname, `invocation.${process.pid}.tmp`);
+  fs.writeFileSync(partial, JSON.stringify(invocation));
+  fs.renameSync(partial, path.join(__dirname, "invocation.json"));
   setTimeout(() => {
     if (behavior.killSignal) process.kill(process.pid, behavior.killSignal);
     process.stderr.write(behavior.stderr ?? "");
