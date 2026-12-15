@@ -1,46 +1,43 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { RefreshCwIcon } from "lucide-react";
 import {
-  ApiError,
   clis,
+  getModelCatalogs,
   getSettings,
   saveSettings,
+  syncModelCatalogs,
   testConnection,
   type Cli,
   type ConnectionTest,
+  type ModelCatalogs,
+  type ModelSync,
   type Settings,
 } from "@/api";
 import { TopBar } from "@/components/app-shell";
 import { AiWorking, Callout } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/format";
 import { attemptProblem, cliName, usageSummary } from "@/refinement";
-
-// Sugestões de modelo por CLI; qualquer nome que a CLI aceite em --model também vale.
-const modelSuggestions: Record<Cli, string[]> = {
-  claude: ["sonnet", "opus", "haiku"],
-  codex: [],
-  grok: [],
-  agy: [],
-};
-
-const modelHints: Record<Cli, string> = {
-  claude: "Um alias, como sonnet, opus ou haiku, ou o nome completo do modelo.",
-  codex: "O nome do modelo como o codex aceita em --model.",
-  grok: "O nome do modelo como o grok aceita em --model.",
-  agy: "O nome do modelo como o agy aceita em --model; agy models lista os disponíveis.",
-};
 
 export function SettingsPage() {
   const [saved, setSaved] = useState<Settings>();
+  const [catalogs, setCatalogs] = useState<ModelCatalogs>();
   const [loadError, setLoadError] = useState<string>();
 
-  // Abrir a página só lê a configuração; nenhuma chamada à IA acontece aqui.
+  // Abrir a página só lê o que está salvo; nenhuma CLI é chamada aqui.
   useEffect(() => {
-    getSettings().then(setSaved, () => setLoadError("Não foi possível carregar a configuração."));
+    Promise.all([getSettings(), getModelCatalogs()]).then(
+      ([settings, modelCatalogs]) => {
+        setSaved(settings);
+        setCatalogs(modelCatalogs);
+      },
+      () => setLoadError("Não foi possível carregar a configuração."),
+    );
   }, []);
 
   return (
@@ -59,7 +56,7 @@ export function SettingsPage() {
               {loadError}
             </p>
           )}
-          {!loadError && saved === undefined && (
+          {!loadError && (saved === undefined || catalogs === undefined) && (
             <>
               <p role="status" className="sr-only">
                 Carregando…
@@ -68,9 +65,9 @@ export function SettingsPage() {
               <Skeleton className="h-56" />
             </>
           )}
-          {saved !== undefined && (
+          {saved !== undefined && catalogs !== undefined && (
             <>
-              <CliCard saved={saved} onSaved={setSaved} />
+              <CliCard saved={saved} onSaved={setSaved} catalogs={catalogs} onSynced={setCatalogs} />
               <ConnectionCard saved={saved} />
             </>
           )}
@@ -80,20 +77,41 @@ export function SettingsPage() {
   );
 }
 
-function CliCard({ saved: savedSettings, onSaved }: { saved: Settings; onSaved: (settings: Settings) => void }) {
+function CliCard({
+  saved: savedSettings,
+  onSaved,
+  catalogs,
+  onSynced,
+}: {
+  saved: Settings;
+  onSaved: (settings: Settings) => void;
+  catalogs: ModelCatalogs;
+  onSynced: (catalogs: ModelCatalogs) => void;
+}) {
   const [cli, setCli] = useState<Cli>(savedSettings.cli);
-  const [models, setModels] = useState(() =>
-    Object.fromEntries(clis.map((candidate) => [candidate, savedSettings.models[candidate] ?? ""])) as Record<Cli, string>,
-  );
+  const [models, setModels] = useState(savedSettings.models);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
-  // Campo vazio é CLI sem modelo escolhido.
-  const requested = Object.fromEntries(clis.map((candidate) => [candidate, models[candidate].trim() || null])) as Record<
-    Cli,
-    string | null
-  >;
-  const changed = cli !== savedSettings.cli || clis.some((candidate) => requested[candidate] !== savedSettings.models[candidate]);
+  const changed = cli !== savedSettings.cli || clis.some((candidate) => models[candidate] !== savedSettings.models[candidate]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncs, setSyncs] = useState<ModelSync[]>([]);
+  const [syncError, setSyncError] = useState(false);
+
+  async function handleSync() {
+    setSyncing(true);
+    setSyncs([]);
+    setSyncError(false);
+    try {
+      const result = await syncModelCatalogs();
+      onSynced(result.modelCatalogs);
+      setSyncs(result.syncs);
+    } catch {
+      setSyncError(true);
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -101,15 +119,10 @@ function CliCard({ saved: savedSettings, onSaved }: { saved: Settings; onSaved: 
     setError(undefined);
     setSaved(false);
     try {
-      onSaved(await saveSettings({ cli, models: requested }));
+      onSaved(await saveSettings({ cli, models }));
       setSaved(true);
-    } catch (caught) {
-      // A escolha fica nos campos para corrigir ou tentar de novo.
-      setError(
-        caught instanceof ApiError && caught.code === "invalid_model"
-          ? "Modelo inválido. Use o alias ou o nome completo do modelo, sem espaços."
-          : "Não foi possível salvar. Sua escolha continua aqui; tente de novo.",
-      );
+    } catch {
+      setError("Não foi possível salvar. Sua escolha continua aqui; tente de novo.");
     } finally {
       setSaving(false);
     }
@@ -127,6 +140,20 @@ function CliCard({ saved: savedSettings, onSaved }: { saved: Settings; onSaved: 
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="button" variant="outline" size="sm" disabled={syncing} onClick={handleSync}>
+              <RefreshCwIcon aria-hidden className={syncing ? "motion-safe:animate-spin" : undefined} />
+              {syncing ? "Sincronizando…" : "Sincronizar modelos"}
+            </Button>
+            <p className="text-muted-foreground min-w-0 flex-1 basis-64 text-sm">
+              Pergunta a cada CLI quais modelos ela oferece à sua conta. Não gera nada nem é cobrado.
+            </p>
+          </div>
+          {syncError && (
+            <p role="alert" className="text-destructive text-sm">
+              Não foi possível falar com o backend para sincronizar os modelos.
+            </p>
+          )}
           <RadioGroup
             value={cli}
             onValueChange={(value) => {
@@ -143,46 +170,102 @@ function CliCard({ saved: savedSettings, onSaved }: { saved: Settings; onSaved: 
                     {cliName(candidate)}
                   </Label>
                 </div>
-                <div className="flex flex-col gap-1.5 max-sm:pl-8">
-                  <Label htmlFor={`model-${candidate}`} className="text-muted-foreground text-xs font-normal">
-                    Modelo
-                  </Label>
-                  <Input
-                    id={`model-${candidate}`}
-                    list={`model-suggestions-${candidate}`}
-                    value={models[candidate]}
-                    placeholder={candidate === cli ? undefined : "sem modelo: a CLI não é usada"}
-                    onChange={(event) => {
-                      setModels({ ...models, [candidate]: event.target.value });
-                      setSaved(false);
-                    }}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={error !== undefined}
-                  />
-                  <datalist id={`model-suggestions-${candidate}`}>
-                    {modelSuggestions[candidate].map((suggestion) => (
-                      <option key={suggestion} value={suggestion} />
-                    ))}
-                  </datalist>
-                  <p className="text-muted-foreground text-xs">{modelHints[candidate]}</p>
-                </div>
+                <ModelField
+                  cli={candidate}
+                  model={models[candidate]}
+                  savedModel={savedSettings.models[candidate]}
+                  catalog={catalogs[candidate]}
+                  sync={syncs.find((sync) => sync.cli === candidate)}
+                  onChange={(model) => {
+                    setModels({ ...models, [candidate]: model });
+                    setSaved(false);
+                  }}
+                />
               </div>
             ))}
           </RadioGroup>
-          {requested[cli] === null && (
+          {models[cli] === null && (
             <p className="text-muted-foreground text-sm">Escolha um modelo para o {cliName(cli)} antes de salvar.</p>
           )}
           {error && <p className="text-destructive text-sm">{error}</p>}
           {saved && <p className="text-muted-foreground text-sm">CLI e modelos salvos.</p>}
         </CardContent>
         <CardFooter className="justify-end">
-          <Button type="submit" disabled={saving || !changed || requested[cli] === null}>
+          <Button type="submit" disabled={saving || !changed || models[cli] === null}>
             {saving ? "Salvando…" : "Salvar"}
           </Button>
         </CardFooter>
       </form>
     </Card>
+  );
+}
+
+function ModelField({
+  cli,
+  model,
+  savedModel,
+  catalog,
+  sync,
+  onChange,
+}: {
+  cli: Cli;
+  model: string | null;
+  savedModel: string | null;
+  catalog: ModelCatalogs[Cli];
+  sync: ModelSync | undefined;
+  onChange: (model: string | null) => void;
+}) {
+  const id = `model-${cli}`;
+  const listed = catalog?.models ?? [];
+  const isListed = (candidate: string) => listed.some((option) => option.id === candidate);
+  // O modelo salvo continua no select mesmo fora da lista: sincronizar nunca troca a escolha sozinho.
+  const unlisted = savedModel !== null && !isListed(savedModel) ? savedModel : null;
+  const outOfList = catalog !== null && model !== null && !isListed(model);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 max-sm:pl-8">
+      <Label htmlFor={id} className="text-muted-foreground text-xs font-normal">
+        Modelo
+      </Label>
+      <NativeSelect
+        id={id}
+        className="w-full"
+        value={model ?? ""}
+        onChange={(event) => onChange(event.target.value || null)}
+        aria-describedby={`${id}-status`}
+      >
+        <option value="">Sem modelo: a CLI não é usada</option>
+        {unlisted !== null && (
+          <option value={unlisted}>
+            {unlisted}
+            {catalog !== null ? " (fora da lista)" : ""}
+          </option>
+        )}
+        {listed.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.name === option.id ? option.id : `${option.name} · ${option.id}`}
+          </option>
+        ))}
+      </NativeSelect>
+      <div id={`${id}-status`} className="flex flex-col gap-1 text-xs">
+        {outOfList && (
+          <p className="text-destructive">
+            O {cliName(cli)} não listou “{model}”. A chamada pode falhar; escolha um modelo da lista.
+          </p>
+        )}
+        {sync && sync.status !== "completed" && (
+          <p role="alert" className="text-destructive">
+            Não sincronizou. {sync.status === "timed_out" ? "A CLI demorou demais para responder." : attemptProblem(sync)}
+            {sync.message && ` ${sync.message}`}
+          </p>
+        )}
+        <p className="text-muted-foreground">
+          {catalog === null
+            ? "Lista ainda não sincronizada."
+            : `${listed.length} ${listed.length === 1 ? "modelo" : "modelos"} na sincronização de ${formatDate(catalog.syncedAt)}.`}
+        </p>
+      </div>
+    </div>
   );
 }
 

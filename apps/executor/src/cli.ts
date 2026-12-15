@@ -2,14 +2,19 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Cli } from "./generation-request.ts";
+import { isModel, type Cli } from "./generation-request.ts";
 import { providers } from "./providers/index.ts";
-import type { CliExit, GenerationOutcome, Provider } from "./providers/provider.ts";
+import {
+  exitMessage,
+  type CliExit,
+  type FailureReason,
+  type GenerationOutcome,
+  type ModelListing,
+  type Provider,
+} from "./providers/provider.ts";
 
-export interface CliRun {
+export interface CliCall {
   cli: Cli;
-  model: string;
-  prompt: string;
   env: NodeJS.ProcessEnv;
   cwd: string;
   timeoutMs: number;
@@ -65,12 +70,7 @@ function runProcess(
   });
 }
 
-// A CLI não chegou a rodar.
-const notStarted = (reason: "cli_unavailable" | "cli_error", message: string): GenerationOutcome => ({
-  status: "failed",
-  error: { reason, exitCode: null, message },
-  usage: null,
-});
+type Failure = Exclude<GenerationOutcome, { status: "completed" }>;
 
 // O ambiente da CLI, sem as chaves de API que ela usaria no lugar da conta com que está autenticada
 // no host: uma chave esquecida no ambiente nunca vira cobrança por uso da API.
@@ -79,28 +79,59 @@ function cliEnvironment(env: NodeJS.ProcessEnv, { apiKeyVariables }: Provider, c
   return { ...Object.fromEntries(kept), PWD: cwd };
 }
 
-export async function runCli({ cli, model, prompt, env, cwd, timeoutMs, signal }: CliRun): Promise<GenerationOutcome> {
-  const stop = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-  const provider = providers[cli];
-  // O prompt que vai por arquivo fica num diretório próprio, fora do diretório em que a CLI roda.
-  const promptDir = provider.delivery.via === "file" ? await mkdtemp(path.join(tmpdir(), "probe-prompt-")) : undefined;
-  let run: ProcessEnd;
-  try {
-    const promptFile = promptDir ? path.join(promptDir, "prompt.txt") : null;
-    if (promptFile) await writeFile(promptFile, prompt, { mode: 0o600 });
-    const input = provider.delivery.via === "stdin" ? provider.delivery.content(prompt) : "";
-    run = await runProcess(cli, provider.args(model, promptFile), { env: cliEnvironment(env, provider, cwd), cwd, input, stop });
-  } finally {
-    if (promptDir) await rm(promptDir, { recursive: true, force: true });
-  }
+// Roda a CLI até ela sair por si; o que a impediu de sair (ou de começar) já é o desfecho.
+async function exitOf(
+  { cli, env, cwd, timeoutMs, signal }: CliCall,
+  args: string[],
+  input: string,
+  stop: AbortSignal,
+): Promise<{ exit: CliExit } | { failure: Failure }> {
+  const notStarted = (reason: FailureReason, message: string): { failure: Failure } => ({
+    failure: { status: "failed", error: { reason, exitCode: null, message }, usage: null },
+  });
+  const run = await runProcess(cli, args, { env: cliEnvironment(env, providers[cli], cwd), cwd, input, stop });
   switch (run.status) {
     case "stopped":
-      return signal.aborted ? { status: "canceled" } : { status: "timed_out", timeoutMs };
+      return { failure: signal.aborted ? { status: "canceled" } : { status: "timed_out", timeoutMs } };
     case "not_found":
       return notStarted("cli_unavailable", `${cli} não foi encontrado no PATH do executor.`);
     case "spawn_failed":
       return notStarted("cli_error", run.message);
     case "exited":
-      return provider.outcome(run);
+      return { exit: run };
   }
+}
+
+const stopOf = ({ signal, timeoutMs }: CliCall) => AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+
+export async function runCli({ model, prompt, ...call }: CliCall & { model: string; prompt: string }): Promise<GenerationOutcome> {
+  const stop = stopOf(call);
+  const provider = providers[call.cli];
+  // O prompt que vai por arquivo fica num diretório próprio, fora do diretório em que a CLI roda.
+  const promptDir = provider.delivery.via === "file" ? await mkdtemp(path.join(tmpdir(), "probe-prompt-")) : undefined;
+  try {
+    const promptFile = promptDir ? path.join(promptDir, "prompt.txt") : null;
+    if (promptFile) await writeFile(promptFile, prompt, { mode: 0o600 });
+    const input = provider.delivery.via === "stdin" ? provider.delivery.content(prompt) : "";
+    const run = await exitOf(call, provider.args(model, promptFile), input, stop);
+    return "failure" in run ? run.failure : provider.outcome(run.exit);
+  } finally {
+    if (promptDir) await rm(promptDir, { recursive: true, force: true });
+  }
+}
+
+// Os modelos que a CLI oferece à conta autenticada, só os que o executor aceitaria numa geração.
+export async function listModels(call: CliCall): Promise<ModelListing> {
+  const { args, input, read } = providers[call.cli].modelListing;
+  const run = await exitOf(call, args, input, stopOf(call));
+  if ("failure" in run) return run.failure;
+  const failure = (reason: FailureReason, message: string): Failure => ({
+    status: "failed",
+    error: { reason, exitCode: run.exit.exitCode, message },
+    usage: null,
+  });
+  if (run.exit.exitCode !== 0) return failure("cli_error", exitMessage(call.cli, run.exit));
+  const models = read(run.exit.stdout).filter(({ id }) => isModel(id));
+  if (models.length === 0) return failure("invalid_output", `${call.cli} não devolveu uma lista de modelos reconhecível.`);
+  return { status: "completed", models };
 }

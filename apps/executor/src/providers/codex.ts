@@ -8,6 +8,7 @@ import {
   parseJson,
   usageOrNull,
   type CliExit,
+  type CliModel,
   type GenerationOutcome,
   type Provider,
   type Usage,
@@ -56,6 +57,16 @@ function outcome(exit: CliExit): GenerationOutcome {
   return { status: "completed", output: answer.text as string, usage };
 }
 
+// O catálogo do codex, em JSON, traz também modelos internos; só os de visibilidade "list" são para
+// escolher.
+function readModels(stdout: string): CliModel[] {
+  const catalog = parseJson(stdout);
+  const models = isRecord(catalog) && Array.isArray(catalog.models) ? catalog.models.filter(isRecord) : [];
+  return models.flatMap(({ slug, display_name: name, visibility }) =>
+    typeof slug === "string" && visibility === "list" ? [{ id: slug, name: typeof name === "string" ? name : slug }] : [],
+  );
+}
+
 // Codex: `codex exec` não interativo, eventos JSONL (trazem o consumo), sem gravar a sessão em disco
 // e sem a configuração e as regras do usuário (a autenticação continua a do host). Nada além de
 // gerar texto: sem shell, apps, navegador, uso do computador, subagentes nem plugins, e com o sandbox
@@ -81,5 +92,6 @@ export const codex: Provider = {
   ],
   delivery: { via: "stdin", content: (prompt) => prompt },
   apiKeyVariables: ["OPENAI_API_KEY"],
+  modelListing: { args: ["debug", "models"], input: "", read: readModels },
   outcome,
 };

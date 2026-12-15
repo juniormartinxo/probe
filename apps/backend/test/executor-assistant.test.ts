@@ -952,3 +952,47 @@ describe("connection test through the executor", () => {
     expect(await testConnection(url)).toMatchObject({ status: "failed", reason: "cli_unauthenticated" });
   });
 });
+
+describe("models through the executor", () => {
+  async function startListing(handler: Handler) {
+    const requests: FastifyRequest[] = [];
+    executor = Fastify();
+    executor.get("/health", async () => ({ status: "ok" }));
+    executor.get("/models/:cli", async (request, reply) => {
+      requests.push(request);
+      return handler(request, reply);
+    });
+    return { url: await executor.listen({ host: "127.0.0.1", port: 0 }), requests };
+  }
+
+  const list = (url: string, token: string | undefined = TOKEN) =>
+    createExecutorAssistant({ url, token, deadlineMs: 10_000 }).listModels("agy", new AbortController().signal);
+
+  const models = [{ id: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" }];
+
+  it("are asked for the CLI, with the credential", async () => {
+    const { url, requests } = await startListing(() => ({ status: "completed", models }));
+
+    expect(await list(url)).toEqual({ status: "completed", result: models, usage: null });
+    expect(requests.map((request) => [request.url, request.headers.authorization])).toEqual([["/models/agy", `Bearer ${TOKEN}`]]);
+  });
+
+  it.each([
+    ["the CLI is not signed in", failedWith("cli_error", "Not signed in."), "cli_unauthenticated"],
+    ["the CLI is not installed", failedWith("cli_unavailable", "agy não foi encontrado no PATH do executor."), "cli_unavailable"],
+    ["the list is unrecognizable", failedWith("invalid_output", "agy não devolveu uma lista."), "invalid_output"],
+    ["the executor answers out of the contract", () => ({ status: "completed", models: [{ id: 7 }] }), "executor_error"],
+  ])("are reported as failed when %s", async (_case, handler, reason) => {
+    const { url } = await startListing(handler);
+
+    expect(await list(url)).toMatchObject({ status: "failed", reason });
+  });
+
+  it("are not asked when the executor is not running", async () => {
+    const { url } = await startListing(() => ({}));
+    await executor!.close();
+    executor = undefined;
+
+    expect(await list(url)).toMatchObject({ status: "failed", reason: "executor_unavailable" });
+  });
+});

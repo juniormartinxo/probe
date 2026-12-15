@@ -1,5 +1,5 @@
 import http from "node:http";
-import type { Assistant, AssistantOutcome, AttemptContext, FailureReason, Usage } from "./assistant.ts";
+import type { Assistant, AssistantOutcome, AttemptContext, CliModel, FailureReason, Usage } from "./assistant.ts";
 import { resolutionQuestionPrompt, parseResolutionQuestion } from "./formulate-resolution-question.ts";
 import { blockPrompt, parseGeneratedBlock } from "./generate-block.ts";
 import { optionsPrompt, parseGeneratedOptions } from "./propose-options.ts";
@@ -17,6 +17,9 @@ export interface ExecutorSettings {
 }
 
 const HEALTH_TIMEOUT_MS = 5_000;
+
+// Acima dos 30 s que o executor dá a uma CLI para listar os modelos.
+const MODEL_LISTING_DEADLINE_MS = 40_000;
 
 // Prompt do teste de conexão: o menor pedido que ainda passa pela CLI e pelo modelo.
 export const CONNECTION_TEST_PROMPT = "Teste de conexão do PROBE. Responda apenas: ok";
@@ -39,20 +42,20 @@ type Sent = { ok: true; response: Response } | { ok: false; outcome: AssistantOu
 
 // node:http em vez de fetch: o fetch do Node desiste de esperar a resposta depois de 300 s, o
 // mesmo tempo máximo padrão de uma geração no executor. O prazo do backend é `deadline`.
-function post(
+function send(
+  method: "GET" | "POST",
   url: URL,
   token: string,
   body: unknown,
   { signal, deadline }: { signal: AbortSignal; deadline: AbortSignal },
 ): Promise<Sent> {
   return new Promise((resolve) => {
-    const payload = JSON.stringify(body);
+    const payload = body === undefined ? undefined : JSON.stringify(body);
     const request = http.request(url, {
-      method: "POST",
+      method,
       headers: {
         authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-        "content-length": Buffer.byteLength(payload),
+        ...(payload !== undefined && { "content-type": "application/json", "content-length": Buffer.byteLength(payload) }),
       },
       signal: AbortSignal.any([signal, deadline]),
     });
@@ -118,8 +121,12 @@ function cliFailureReason(reason: unknown, message: string): FailureReason {
   return "cli_error";
 }
 
-function outcomeOf({ status, body }: Response): AssistantOutcome<string> {
-  const executorError = (detail: string): AssistantOutcome<string> => ({
+// `read` tira o resultado de uma resposta concluída; undefined é uma resposta fora do contrato.
+function outcomeOf<T>(
+  { status, body }: Response,
+  read: (body: Record<string, unknown>) => T | undefined,
+): AssistantOutcome<T> {
+  const executorError = (detail: string): AssistantOutcome<T> => ({
     status: "failed",
     reason: "executor_error",
     message: `O executor recusou a solicitação (${detail}).`,
@@ -130,9 +137,11 @@ function outcomeOf({ status, body }: Response): AssistantOutcome<string> {
     return executorError(`HTTP ${status}${code}`);
   }
   switch (body.status) {
-    case "completed":
-      if (typeof body.output !== "string") return executorError("resultado sem saída");
-      return { status: "completed", result: body.output, usage: usageFrom(body.usage) };
+    case "completed": {
+      const result = read(body);
+      if (result === undefined) return executorError("resultado sem saída");
+      return { status: "completed", result, usage: usageFrom(body.usage) };
+    }
     case "failed": {
       const error = isRecord(body.error) ? body.error : {};
       const message = typeof error.message === "string" ? error.message : "A CLI falhou.";
@@ -147,11 +156,26 @@ function outcomeOf({ status, body }: Response): AssistantOutcome<string> {
   }
 }
 
+const outputFrom = ({ output }: Record<string, unknown>) => (typeof output === "string" ? output : undefined);
+
+const isCliModel = (value: unknown): value is CliModel =>
+  isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
+
+const modelsFrom = ({ models }: Record<string, unknown>) =>
+  Array.isArray(models) && models.every(isCliModel) ? models.map(({ id, name }) => ({ id, name })) : undefined;
+
 export function createExecutorAssistant({ url, token, deadlineMs }: ExecutorSettings): Assistant {
-  async function generateText(
-    prompt: string,
-    { id, cli, model, signal }: AttemptContext,
-  ): Promise<AssistantOutcome<string>> {
+  // Uma chamada ao executor, do envio ao desfecho.
+  async function call<T>(
+    { method, path, body, deadlineMs, signal }: {
+      method: "GET" | "POST";
+      path: string;
+      body?: unknown;
+      deadlineMs: number;
+      signal: AbortSignal;
+    },
+    read: (body: Record<string, unknown>) => T | undefined,
+  ): Promise<AssistantOutcome<T>> {
     if (!token) {
       return {
         status: "failed",
@@ -168,12 +192,16 @@ export function createExecutorAssistant({ url, token, deadlineMs }: ExecutorSett
         usage: null,
       };
     }
-    const body = { id, operation: "generate_text", cli, model, prompt };
-    const sent = await post(new URL("/generations", url), token, body, {
+    const sent = await send(method, new URL(path, url), token, body, {
       signal,
       deadline: AbortSignal.timeout(deadlineMs),
     });
-    return sent.ok ? outcomeOf(sent.response) : sent.outcome;
+    return sent.ok ? outcomeOf(sent.response, read) : sent.outcome;
+  }
+
+  function generateText(prompt: string, { id, cli, model, signal }: AttemptContext): Promise<AssistantOutcome<string>> {
+    const body = { id, operation: "generate_text", cli, model, prompt };
+    return call({ method: "POST", path: "/generations", body, deadlineMs, signal }, outputFrom);
   }
 
   // Gera o texto e o lê no formato da operação; o que não se lê nunca chega como concluído.
@@ -218,6 +246,9 @@ export function createExecutorAssistant({ url, token, deadlineMs }: ExecutorSett
     testConnection(context) {
       // Qualquer resposta não vazia mostra que a CLI respondeu com o modelo pedido.
       return generate(CONNECTION_TEST_PROMPT, (output) => output.trim() || undefined, context);
+    },
+    listModels(cli, signal) {
+      return call({ method: "GET", path: `/models/${cli}`, deadlineMs: MODEL_LISTING_DEADLINE_MS, signal }, modelsFrom);
     },
   };
 }

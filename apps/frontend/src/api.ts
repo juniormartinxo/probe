@@ -1358,6 +1358,29 @@ export async function saveSettings(settings: Settings): Promise<Settings> {
   return saved;
 }
 
+// Modelo que a CLI oferece à conta autenticada: o nome que ela aceita e o de exibição.
+export interface CliModel {
+  id: string;
+  name: string;
+}
+
+// null: a CLI ainda não foi sincronizada.
+export type ModelCatalogs = Record<Cli, { models: CliModel[]; syncedAt: string } | null>;
+
+export interface ModelSync extends Pick<Attempt, "cli" | "failureReason" | "message"> {
+  status: Exclude<AttemptStatus, "running">;
+}
+
+export async function getModelCatalogs(): Promise<ModelCatalogs> {
+  const { modelCatalogs } = await request<{ modelCatalogs: ModelCatalogs }>("/settings/model-catalogs");
+  return modelCatalogs;
+}
+
+// Pergunta os modelos às CLIs. Não gera nada, mas só acontece por ação do usuário.
+export function syncModelCatalogs(): Promise<{ syncs: ModelSync[]; modelCatalogs: ModelCatalogs }> {
+  return request("/settings/model-catalogs/sync", { method: "POST" });
+}
+
 // Chamada paga à IA: só por ação explícita do usuário.
 export async function testConnection(): Promise<ConnectionTest> {
   const { connectionTest } = await request<{ connectionTest: ConnectionTest }>("/settings/connection-test", {
