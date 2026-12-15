@@ -31,8 +31,9 @@ O método é garantido pela aplicação, não por um prompt. A IA sugere, o aval
 - Três vozes sempre distinguíveis: a IA (sugestão), o avaliador (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
 - Estados que precisam ser achados rápido: Etapa atual, Pontos abertos, Pendências (informação desconhecida, reavaliação, conflito), Opção inviável e o que bloqueia a Confirmação.
 - Confiança abaixo de 0,7 nunca decide sozinha.
-- Nenhuma CLI é chamada só por abrir uma página. Toda chamada parte de um ato do usuário. O teste de conexão avisa que é pago; a sincronização de modelos, que não é.
-- Trocar de CLI ou de modelo é sempre escolha do usuário: nem uma falha nem uma sincronização muda o que ele escolheu.
+- Nenhuma CLI é chamada só por abrir uma página. Toda chamada parte de um ato do usuário. Os testes da CLI e do avaliador avisam que são pagos; a sincronização de modelos, que não é.
+- Trocar de CLI, de modelo ou de avaliador é sempre escolha do usuário: nem uma falha nem uma sincronização muda o que ele escolheu.
+- A tela diz pelo nome quem fez cada Avaliação (Jev, Clef ou Decisions). Chaves nunca aparecem nem são digitadas nela: só se a credencial existe.
 - Um Processo finalizado é somente leitura; dá para exportar, reconsiderar ou desdobrar.
 - O vocabulário é o do GLOSSARY.md da raiz (Processo, Etapa, Ponto, Bloco, Síntese, Pendência, Escolha…), em português e com as iniciais maiúsculas. Não inventar sinônimos.
 - Fluxos, regras, textos e contratos da API não mudam num trabalho visual.

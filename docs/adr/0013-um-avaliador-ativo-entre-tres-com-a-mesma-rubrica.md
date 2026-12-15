@@ -14,4 +14,4 @@ As credenciais e os modelos vêm do ambiente do backend. O banco guarda só qual
 
 ## Consequences
 
-Trocar o avaliador no meio de um Processo mistura avaliadores no histórico dele; cada Avaliação diz qual a fez. O Clef aceita 64 perguntas por chamada: uma Avaliação com mais pares se divide em chamadas, e a falha de uma delas é a falha da Avaliação inteira. Os relatórios congelados antes desta decisão não citam o avaliador, e são lidos como do Jev.
+Trocar o avaliador no meio de um Processo mistura avaliadores no histórico dele; cada Avaliação diz qual a fez. O Clef aceita 64 perguntas por chamada: uma Avaliação com mais pares se divide em chamadas, e a falha de uma delas é a falha da Avaliação inteira. Os relatórios congelados antes desta decisão não citam o avaliador, e são lidos como do Jev. Nos ADRs anteriores, "o Jev" vale para o avaliador ativo, menos no experimento do ADR 0001, que foi feito só com ele.

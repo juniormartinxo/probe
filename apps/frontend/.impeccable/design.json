@@ -75,7 +75,7 @@
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Ação alternativa. No tamanho sm, as respostas possíveis quando o Jev não tem certeza.",
+      "description": "Ação alternativa. No tamanho sm, as respostas possíveis quando o avaliador não tem certeza.",
       "html": "<button type='button' class='ds-btn-outline'>Editar</button>",
       "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--input); border-radius: 7px; background: var(--card); color: var(--foreground); font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, border-color 150ms, scale 150ms; } .ds-btn-outline:hover { border-color: var(--foreground); background: var(--background); } .ds-btn-outline:focus-visible { box-shadow: 0 0 0 3px rgb(39 71 209 / 0.5); } .ds-btn-outline:active { scale: 0.98; } .ds-btn-outline:disabled { opacity: 0.45; pointer-events: none; }"
     },
@@ -128,9 +128,9 @@
       "css": ".ds-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 16px 32px; background: var(--primary); color: #fff; font: 400 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-panel-letter { font: 800 64px/0.8 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-panel-text { flex: 1; min-width: 0; } .ds-panel-name { margin: 0; font: 700 28px/1.25 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, sans-serif; } .ds-panel-status { display: flex; align-items: center; gap: 12px; } .ds-panel-points { display: flex; gap: 4px; } .ds-panel-point { width: 24px; height: 8px; border-radius: 2px; background: rgb(255 255 255 / 0.3); } .ds-panel-point-closed { background: #fff; } .ds-btn-paper { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--card); color: var(--cobalt-deep); font: 600 16px/1 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; outline: none; transition: background-color 150ms, scale 150ms; } .ds-btn-paper:hover { background: #fff; } .ds-btn-paper:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.6); } .ds-btn-paper:active { scale: 0.98; }"
     },
     {
-      "name": "Barra de distribuição do Jev",
+      "name": "Barra de distribuição do avaliador",
       "kind": "custom",
-      "description": "O julgamento do Jev como veio: resposta, confiança e as três probabilidades.",
+      "description": "O julgamento do avaliador, com o nome dele, como veio: resposta, confiança e as três probabilidades.",
       "html": "<div class='ds-jev'><p class='ds-jev-line'>Jev: <strong>cobre</strong> · confiança 90%</p><div class='ds-jev-bar' aria-hidden='true'><span class='ds-jev-good' style='width: 90%'></span><span class='ds-jev-bad' style='width: 5%'></span><span class='ds-jev-unsure' style='width: 5%'></span></div><p class='ds-jev-legend'><span class='ds-jev-item'><span class='ds-jev-key ds-jev-good'></span>sim 90%</span><span class='ds-jev-item'><span class='ds-jev-key ds-jev-bad'></span>não 5%</span><span class='ds-jev-item'><span class='ds-jev-key ds-jev-unsure'></span>insuficiente 5%</span></p></div>",
       "css": ".ds-jev { display: flex; flex-direction: column; gap: 6px; max-width: 576px; color: var(--foreground); font: 400 16px/1.5 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif; } .ds-jev-line { margin: 0; } .ds-jev-line strong { font-weight: 600; } .ds-jev-bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--border); } .ds-jev-good { background: var(--moss); } .ds-jev-bad { background: var(--signal); } .ds-jev-unsure { background: var(--amber); } .ds-jev-legend { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; } .ds-jev-item { display: inline-flex; align-items: center; gap: 6px; } .ds-jev-key { width: 8px; height: 8px; border-radius: 2px; }"
     },
@@ -152,7 +152,7 @@
   ],
   "narrative": {
     "northStar": "O Quadro de Cinco Colunas",
-    "overview": "O Processo aberto é um quadro com cinco colunas, uma por Etapa: P, R, O, B, E. Uma coluna fica aberta, com o trabalho. As outras são lombadas: mostram a letra e, quando há largura, o nome e o que já foi decidido. A cor da coluna diz o estado da Etapa.\n\nO material é papel milimetrado, tinta quase preta e um único azul, o cobalto. A superfície é plana e o tema é só claro. A cor forte fica nas colunas, nos cabeçalhos e na ação principal; o resto é papel e linha fina.\n\nQuem disse o quê tem forma própria, não só cor. A IA é tracejada em cobalto. O Jev é uma barra de distribuição. O que o usuário confirmou é tinta cheia.",
+    "overview": "O Processo aberto é um quadro com cinco colunas, uma por Etapa: P, R, O, B, E. Uma coluna fica aberta, com o trabalho. As outras são lombadas: mostram a letra e, quando há largura, o nome e o que já foi decidido. A cor da coluna diz o estado da Etapa.\n\nO material é papel milimetrado, tinta quase preta e um único azul, o cobalto. A superfície é plana e o tema é só claro. A cor forte fica nas colunas, nos cabeçalhos e na ação principal; o resto é papel e linha fina.\n\nQuem disse o quê tem forma própria, não só cor. A IA é tracejada em cobalto. O avaliador é uma barra de distribuição. O que o usuário confirmou é tinta cheia.",
     "keyCharacteristics": [
       "Cinco colunas, sempre na ordem P·R·O·B·E, com uma só aberta.",
       "Três estados de Etapa: tinta, cobalto e papel com grade.",
@@ -164,19 +164,19 @@
     "rules": [
       { "name": "Regra do Estado da Etapa", "section": "colors", "body": "Tinta é Etapa confirmada. Cobalto é Etapa atual. Papel com grade é Etapa à frente. Vale para lombadas, blocos P·R·O·B·E e navegação estreita. Nos blocos pequenos, a Etapa à frente é papel com borda, sem grade." },
       { "name": "Regra do Cobalto Cheio e do Cobalto Tracejado", "section": "colors", "body": "Cobalto cheio é a Etapa atual, a ação ou a Escolha. Cobalto tracejado é a IA. Os dois nunca trocam de papel." },
-      { "name": "Regra do \"Sim\" do Jev", "section": "colors", "body": "Na barra do Jev, a cor segue a notícia, não a palavra. \"Sim\" é musgo quando cobre ou é compatível, e sinal quando viola, conflita ou afeta. \"Insuficiente\" é sempre âmbar." },
+      { "name": "Regra do \"Sim\" do avaliador", "section": "colors", "body": "Na barra do avaliador, a cor segue a notícia, não a palavra. \"Sim\" é musgo quando cobre ou é compatível, e sinal quando viola, conflita ou afeta. \"Insuficiente\" é sempre âmbar." },
       { "name": "Regra dos Corpos Redefinidos", "section": "typography", "body": "`src/index.css` muda a escala do Tailwind: `text-xs` é 14px, `text-sm` é 16px e `text-base` é 17px. A Sofia Sans desenha miúdo. 14px é o menor texto do app. Não leia essas classes com os valores padrão." },
       { "name": "Regra do Próximo Passo Primeiro", "section": "layout", "body": "O botão no cabeçalho da coluna atual e a primeira parte do trabalho saem da mesma função, `nextStep`. O que ela pede é renderizado primeiro. As chaves dos componentes mantêm montado o que muda de lugar, para não perder o que está nos campos." },
       { "name": "Regra do Movimento Reduzido", "section": "elevation", "body": "Com `prefers-reduced-motion`, a troca de coluna acontece sem transição, a rolagem até o próximo passo é direta e as animações param. A mudança de estado continua visível." },
-      { "name": "Regra dos Botões de Mesmo Peso", "section": "components", "body": "Quando o Jev não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em \"Viola a Restrição\" e \"Cumpre a Restrição\", e em \"Abrir Pendência de conflito\" e \"Não é conflito\". O app não sugere lado por meio do botão." },
-      { "name": "Regra das Três Vozes", "section": "components", "body": "A IA é sempre tracejada em cobalto. O Jev é sempre uma barra de distribuição, com a confiança em texto. O usuário é sempre tinta cheia. Uma sugestão aceita perde o tracejado. A única exceção da tinta é a Escolha no quadro finalizado, em cobalto cheio." }
+      { "name": "Regra dos Botões de Mesmo Peso", "section": "components", "body": "Quando o avaliador não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em \"Viola a Restrição\" e \"Cumpre a Restrição\", e em \"Abrir Pendência de conflito\" e \"Não é conflito\". O app não sugere lado por meio do botão." },
+      { "name": "Regra das Três Vozes", "section": "components", "body": "A IA é sempre tracejada em cobalto. O avaliador é sempre uma barra de distribuição, com a confiança em texto. O usuário é sempre tinta cheia. Uma sugestão aceita perde o tracejado. A única exceção da tinta é a Escolha no quadro finalizado, em cobalto cheio." }
     ],
     "dos": [
       "Do: mostre o estado de uma Etapa com tinta (confirmada), cobalto (atual) ou papel (à frente), e repita o estado em texto visível ou para leitor de tela.",
       "Do: use `Callout tone=\"ai\"` e `Badge variant=\"ai\"` em toda sugestão da IA, e `AiWorking` enquanto ela trabalha.",
-      "Do: mostre o julgamento do Jev com `DistributionBar`, informando em `yesIs` se o \"sim\" é boa ou má notícia.",
+      "Do: mostre o julgamento do avaliador com `DistributionBar`, informando em `yesIs` se o \"sim\" é boa ou má notícia.",
       "Do: ponha primeiro na coluna o que bloqueia e, em seguida, o que `nextStep` pede.",
-      "Do: dê o mesmo peso (`outline`, `sm`) às respostas possíveis quando o Jev não tem certeza.",
+      "Do: dê o mesmo peso (`outline`, `sm`) às respostas possíveis quando o avaliador não tem certeza.",
       "Do: reduza as lombadas à letra (4.5rem) quando o conteúdo precisar da largura, e mantenha o nome no `aria-label`.",
       "Do: mantenha montados os painéis fechados, para não perder o que está nos campos.",
       "Do: dê a toda animação nova um comportamento para `prefers-reduced-motion`."
@@ -184,7 +184,7 @@
     "donts": [
       "Don't: use borda tracejada em cobalto em algo que não veio da IA.",
       "Don't: apresente como tinta cheia uma sugestão que o usuário ainda não confirmou.",
-      "Don't: esconda a confiança baixa nem troque a barra do Jev por um selo de certo ou errado.",
+      "Don't: esconda a confiança baixa nem troque a barra do avaliador por um selo de certo ou errado.",
       "Don't: indique estado só pela cor.",
       "Don't: use texto menor que 14px nem trate `text-sm` como 14px.",
       "Don't: ponha a grade de papel atrás do trabalho da coluna aberta.",

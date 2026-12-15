@@ -280,7 +280,7 @@ O texto corrido para em 72ch; as seções do relatório, em 76ch. Números que m
 
 **Processo finalizado.** As cinco colunas viram um quadro fixo, na proporção `1fr 1fr 1fr 1.2fr 1.2fr`. Abaixo vem o relatório, em até 76rem, com índice lateral de 15rem a partir de 1024px. Em telas menores, as colunas empilham.
 
-**Configuração.** Uma coluna de até 48rem sobre a grade de papel, com um cartão por assunto: "CLI e modelo", "Conexão" e "Avaliador" (mesmas linhas com rádio; à direita, o modelo e o botão Testar). No primeiro, cada CLI é uma linha entre divisórias, com o rádio à esquerda (11rem) e o modelo à direita. Abaixo de 640px, o modelo desce para baixo do nome.
+**Configuração.** Uma coluna de até 48rem sobre a grade de papel, com um cartão por assunto: "CLI e modelo", "Conexão" e "Avaliador". No primeiro, cada CLI é uma linha entre divisórias, com o rádio à esquerda (11rem) e o modelo à direita. O cartão "Avaliador" usa as mesmas linhas, com o modelo e o botão "Testar" à direita. Abaixo de 640px, o que está à direita desce para baixo do nome.
 
 **Ritmo.** Base de 4px. Itens próximos usam 4px a 12px; blocos e cartões, 16px a 24px por dentro; partes da coluna ficam a 36px uma da outra. As margens laterais da coluna são de 16px no celular e 32px a partir de 640px.
 
@@ -342,6 +342,7 @@ Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço inter
 - **Error / Disabled:** borda em vermelho; desabilitado a 50% de opacidade. O texto do usuário fica no campo quando o salvamento falha.
 - **Select (`NativeSelect`):** o select do navegador com o estilo dos campos, texto de 16px e a seta do Lucide. Tem a largura do conteúdo ao lado de um botão e a largura toda num formulário. Texto que não cabe termina em reticências.
 - **Modelo da CLI:** cada opção traz o nome e o identificador ("Sonnet 5.5 · sonnet"). Abaixo do campo, em 14px, a quantidade de modelos e a data da última sincronização. Um modelo salvo que a CLI não listou continua selecionado, marcado "(fora da lista)", com o aviso em vermelho.
+- **Avaliador:** o modelo é texto, não campo, porque vem do `.env.local`. Sem credencial, o rádio fica desabilitado e a linha diz quais variáveis definir. O resultado do teste aparece na própria linha: em musgo quando responde, em `danger` quando falha.
 - **Alternativas:** rádio e caixa de seleção ficam dentro de uma linha clicável branca. Marcada, ela ganha borda sólida em cobalto e fundo cobalto claro.
 
 ### Navigation

@@ -30,7 +30,7 @@ Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve
 
 - **a aplicação garante o método**: cada etapa tem uma lista fixa de pontos que precisam ser cobertos, e nenhuma etapa avança só porque um modelo de IA disse que estava tudo bem;
 - **a IA ajuda, mas não decide**: refina o enunciado, formula as perguntas, resume as respostas, propõe opções e recomenda uma, sempre identificada como sugestão;
-- **um modelo de julgamento confere**: o avaliador que você escolher ([Jev](https://docs.typesafe.ai/introduction), da TypeSafe, Clef, da Cloudflare, ou Decisions, da OpenAI) julga, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
+- **um modelo de julgamento confere**: o avaliador que você escolher ([Jev](https://docs.typesafe.ai/introduction), da TypeSafe, [Clef](https://developers.cloudflare.com/workers-ai/models/clef), da Cloudflare, ou [Decisions](https://developers.openai.com/api/docs/guides/decisions), da OpenAI) julga, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
 - **o usuário confirma tudo**, e o que ele confirmou fica versionado, com histórico, até ser congelado num relatório que se exporta em Markdown e PDF.
 
 ## O framework
@@ -47,7 +47,7 @@ Depois de E vem a Revisão final e a Finalização, que congela o Processo. Uma 
 
 ## Um Processo de ponta a ponta
 
-As telas abaixo são de um Processo real, feito para este README: um time de suporte com três atendentes, e-mail e WhatsApp sem fila única, decidindo como organizar o atendimento. As perguntas, sínteses e recomendações vieram do Codex pelo executor; as avaliações, do Jev. O relatório final está em [`docs/exemplo/relatorio.md`](docs/exemplo/relatorio.md) e em [PDF](docs/exemplo/relatorio.pdf).
+As telas abaixo são de um Processo real, feito para este README: um time de suporte com três atendentes, e-mail e WhatsApp sem fila única, decidindo como organizar o atendimento. As perguntas, sínteses e recomendações vieram do Codex pelo executor; as avaliações, do Jev, um dos três [avaliadores](#avaliador). O relatório final está em [`docs/exemplo/relatorio.md`](docs/exemplo/relatorio.md) e em [PDF](docs/exemplo/relatorio.pdf).
 
 ### 1. O problema, antes da solução
 
@@ -57,13 +57,13 @@ A descrição original fica preservada como foi digitada. A IA propõe um enunci
 
 ### 2. Perguntas geradas, cobertura conferida
 
-A IA formula cada Bloco de perguntas a partir do estado do Processo, cada pergunta a serviço de um Ponto da etapa. Respondido o Bloco, a IA sugere quais Pontos ficaram cobertos, o Jev avalia cada um e o usuário confirma a etapa. Se IA e Jev discordarem, a tela mostra os dois lados e pede uma justificativa.
+A IA formula cada Bloco de perguntas a partir do estado do Processo, cada pergunta a serviço de um Ponto da etapa. Respondido o Bloco, a IA sugere quais Pontos ficaram cobertos, o avaliador julga cada um e o usuário confirma a etapa. Se IA e avaliador discordarem, a tela mostra os dois lados e pede uma justificativa.
 
 <img src="docs/assets/avaliacao-do-jev.png" alt="Confirmação da Etapa P com a sugestão da IA e a Avaliação do Jev, com probabilidades, para cada Ponto" width="760">
 
 ### 3. Conflitos entre respostas
 
-Quando respostas são confirmadas, o Jev avalia cada par com as respostas que já valem. Aqui, o prazo de janeiro e a dependência de uma API que só sai em março não cabem juntos: a Pendência de conflito bloqueia a confirmação da etapa, e a IA formula a pergunta que ajuda a resolvê-la. Julgamentos com confiança abaixo de 0,7 não decidem sozinhos: vão para o usuário.
+Quando respostas são confirmadas, o avaliador julga cada par com as respostas que já valem. Aqui, o prazo de janeiro e a dependência de uma API que só sai em março não cabem juntos: a Pendência de conflito bloqueia a confirmação da etapa, e a IA formula a pergunta que ajuda a resolvê-la. Julgamentos com confiança abaixo de 0,7 não decidem sozinhos: vão para o usuário.
 
 <img src="docs/assets/conflito.png" alt="Pendência de conflito entre o prazo e a dependência da API do WhatsApp, com a avaliação do Jev e a pergunta de resolução da IA" width="760">
 
@@ -148,13 +148,19 @@ Na página de Configuração, "Sincronizar modelos" pergunta a cada CLI quais mo
 
 Na mesma página, marque quem faz as próximas Avaliações. O Jev é o ativo até você escolher outro, e só dá para ativar um avaliador com credencial no `.env.local`:
 
+<img src="docs/assets/avaliador.png" alt="Cartão Avaliador da Configuração, com Jev, Clef e Decisions, o modelo de cada um, o botão Testar e o Clef marcado como ativo" width="760">
+
 | Avaliador | Credencial | Modelo (padrão) |
 | --- | --- | --- |
 | Jev (TypeSafe) | `TYPESAFE_API_KEY` | `JEV_MODEL` (`jev-latest`) |
 | Clef (Cloudflare) | `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` | `CLEF_MODEL` (`clef`) |
 | Decisions (OpenAI) | `OPENAI_API_KEY` | `DECISIONS_MODEL` (`gpt-6-luna`) |
 
-"Testar" faz uma chamada paga pequena ao avaliador, ativo ou não. Se uma Avaliação falhar, você ativa outro e tenta de novo, ou decide sem ela; a troca nunca é automática.
+- **As credenciais ficam só no ambiente do backend**: nunca no banco, no navegador ou nas CLIs. Depois de mudar o `.env.local`, rode `make up`.
+- **Para o Clef**, crie um token com permissão de Workers AI e copie o ID da conta, como no [guia da Cloudflare](https://developers.cloudflare.com/workers-ai/get-started/rest-api/).
+- **"Testar" é uma chamada paga pequena** ao avaliador, ativo ou não.
+- **Se uma Avaliação falhar**, você ativa outro avaliador e tenta de novo, ou decide sem ela. A troca nunca é automática.
+- **Cada Avaliação guarda quem a fez.** Trocar o ativo não muda as anteriores, e os relatórios citam o avaliador de cada uma.
 
 ## Testes
 
@@ -166,7 +172,7 @@ São 622 testes: 546 no backend, que rodam contra um PostgreSQL de verdade (banc
 
 ## Como foi construído
 
-O projeto saiu de um desenho de produto revisado em sessões de perguntas até virar spec, que foi quebrada em issues verticais (cada uma entrega uma fatia testável de ponta a ponta). Cada issue virou um PR com revisão e correções em commits próprios: são 19 PRs de funcionalidade, da criação do Processo à Reconsideração e ao Desdobramento. Depois deles vieram a identidade visual do app, a chamada direta às CLIs e a escolha do modelo numa lista sincronizada.
+O projeto saiu de um desenho de produto revisado em sessões de perguntas até virar spec, que foi quebrada em issues verticais (cada uma entrega uma fatia testável de ponta a ponta). Cada issue virou um PR com revisão e correções em commits próprios: são 19 PRs de funcionalidade, da criação do Processo à Reconsideração e ao Desdobramento. Depois deles vieram a identidade visual do app, a chamada direta às CLIs, a escolha do modelo numa lista sincronizada e a escolha entre três avaliadores.
 
 O trabalho foi feito com agentes de IA (Claude Code e Codex) num fluxo com papéis definidos: interrogar o plano, escrever a spec, quebrar em tickets, implementar em passos pequenos com testes e revisar contra a spec e as regras do repositório. As skills usadas estão em `.agents/skills/`. O glossário e os ADRs são a memória do projeto: cada termo tem um nome único no código, e cada decisão difícil de reverter tem o seu registro, com as alternativas consideradas.
 
