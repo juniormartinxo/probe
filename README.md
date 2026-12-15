@@ -172,7 +172,7 @@ Requisitos: Node.js 24, pnpm (a versão vem do `packageManager`), Docker com Com
    make dev
    ```
 
-   O comando sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre).
+   O comando sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). A API só responde a quem a chama por `localhost`, `127.0.0.1` ou `[::1]`: por outro nome ou endereço, como o IP do computador na rede, ela recusa o pedido.
 
 4. Na página de Configuração, [escolha a CLI e o modelo](#cli-modelo-e-conta) e marque o [avaliador ativo](#avaliador).
 
