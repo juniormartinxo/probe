@@ -4,10 +4,11 @@
 
 **Do problema mal descrito à decisão registrada, com a IA ajudando e você decidindo.**
 
-Ferramenta para decisões de qualquer tipo: abrir um negócio, fazer um investimento, escolher uma tecnologia, mudar de cidade.
-Ela conduz a decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
+Aplicação que conduz uma decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
 A IA formula perguntas, resume respostas e sugere caminhos. Um modelo de julgamento estruturado confere cobertura, conflitos e viabilidade.
 Quem confirma cada passo é sempre o usuário, e o resultado é um relatório congelado e auditável.
+
+Feita para decisões técnicas e de produto, também serve para outras, como abrir um negócio, fazer um investimento ou mudar de cidade.
 
 [![CI](https://github.com/juniormartinxo/probe/actions/workflows/ci.yml/badge.svg)](https://github.com/juniormartinxo/probe/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
@@ -29,13 +30,13 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 
 ## Por que existe
 
-Decisões importantes costumam sair de uma conversa, no trabalho ou na vida pessoal: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da [Tech Leads Club](https://app.techleads.club/r/i6CipBUu?utm_source=copy&utm_medium=referral&utm_content=infica-o-comunidade), organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
+Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da [Tech Leads Club](https://app.techleads.club/r/i6CipBUu?utm_source=copy&utm_medium=referral&utm_content=infica-o-comunidade), organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
 
 | Decisão | Uma Restrição | Opções na mesa |
 | --- | --- | --- |
+| **Escolher uma tecnologia** | Entregar até março | Contratar pronto, construir, adaptar o que já existe |
 | **Abrir um negócio** | Investir no máximo R$ 40 mil | Loja física, venda online, começar por encomenda |
 | **Fazer um investimento** | Poder resgatar em até um ano | Renda fixa, fundo, quitar uma dívida antes |
-| **Escolher uma tecnologia** | Entregar até março | Contratar pronto, construir, adaptar o que já existe |
 | **Mudar de cidade** | Manter o emprego atual | Mudar já, testar por três meses, ficar |
 
 Esta aplicação transforma o framework em um fluxo guiado em que:
