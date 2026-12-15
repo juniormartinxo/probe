@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: tipos, build e testes
+    runs-on: ubuntu-latest
+    services:
+      # Os testes do backend rodam contra um PostgreSQL de verdade, no banco probe_test, que o
+      # global-setup cria e migra. A porta é a padrão de PROBE_DB_PORT.
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: probe
+          POSTGRES_PASSWORD: probe
+          POSTGRES_DB: probe
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U probe -d probe"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v6
+      # O pnpm vem do campo packageManager do package.json.
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Dependências
+        run: pnpm install --frozen-lockfile
+      - name: Tipos e build
+        run: pnpm build
+      - name: Testes
+        run: pnpm test
