@@ -11,12 +11,13 @@ import {
 } from "@/api";
 import { AttemptList } from "@/components/attempt-list";
 import { NewAttempt } from "@/components/new-attempt";
+import { AiWorking, Callout, StepSection } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
+import { anchors } from "@/process-progress";
 import { attemptProblem, originName } from "@/refinement";
 
 // Enunciado do problema: a proposta da IA aparece como sugestão até o usuário confirmar o texto,
@@ -24,8 +25,7 @@ import { attemptProblem, originName } from "@/refinement";
 export function ProblemStatementSection({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   const { problemStatement, refinement } = process;
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold">Enunciado do problema</h2>
+    <StepSection id={anchors.statement} title="Enunciado do problema">
       {problemStatement ? (
         <ConfirmedStatement statement={problemStatement} lateProposal={refinement?.proposal?.arrivedAfterConfirmation} />
       ) : (
@@ -39,30 +39,26 @@ export function ProblemStatementSection({ process, onChange }: { process: Proces
         </>
       )}
       {refinement && <AttemptList attempts={refinement.attempts} />}
-    </section>
+    </StepSection>
   );
 }
 
 function ConfirmedStatement({ statement, lateProposal }: { statement: ProblemStatement; lateProposal?: boolean }) {
   return (
-    <Card className="gap-3">
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <Badge>Confirmado</Badge>
-          <CardDescription>
-            {originName(statement.origin)} · {formatDate(statement.confirmedAt)}
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <p className="text-sm whitespace-pre-wrap">{statement.statement}</p>
-        {lateProposal && (
-          <p className="text-muted-foreground text-xs">
-            Uma proposta da IA chegou depois da Confirmação e não alterou o enunciado.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-3">
+      <p className="font-display max-w-[40ch] text-2xl leading-snug font-semibold whitespace-pre-wrap">{statement.statement}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Badge>Confirmado</Badge>
+        <span className="text-muted-foreground text-xs">
+          {originName(statement.origin)} · {formatDate(statement.confirmedAt)}
+        </span>
+      </div>
+      {lateProposal && (
+        <p className="text-muted-foreground">
+          Uma proposta da IA chegou depois da Confirmação e não alterou o enunciado.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -94,65 +90,59 @@ function RefinementStatus({
 
   if (!refinement) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-        <p className="text-muted-foreground text-sm">Peça à IA uma proposta de enunciado, ou escreva o seu abaixo.</p>
-        <Button variant="outline" size="sm" disabled={sending} onClick={() => send(requestRefinement)}>
+      <Callout tone="ai" className="flex-row flex-wrap items-center justify-between gap-4">
+        <p>Peça à IA uma proposta de enunciado, ou escreva o seu abaixo.</p>
+        <Button variant="outline" disabled={sending} onClick={() => send(requestRefinement)}>
           {sending ? "Pedindo…" : "Pedir proposta à IA"}
         </Button>
-        {error && <p className="text-destructive w-full text-sm">{error}</p>}
-      </div>
+        {error && <p className="text-destructive w-full">{error}</p>}
+      </Callout>
     );
   }
 
-  if (refinement.status === "running") {
-    return <p className="text-muted-foreground rounded-lg border p-4 text-sm">A IA está preparando uma proposta de enunciado…</p>;
-  }
+  if (refinement.status === "running") return <AiWorking>A IA está preparando uma proposta de enunciado…</AiWorking>;
 
   if (refinement.proposal) return <ProposalCard proposal={refinement.proposal} />;
 
   const last = refinement.attempts.at(-1)!;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-4">
-      <p className="text-sm">{attemptProblem(last)}</p>
+    <Callout tone="waiting">
+      <p className="font-semibold">{attemptProblem(last)}</p>
       {last.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{last.message}</p>}
-      <p className="text-muted-foreground text-xs">
-        Seu progresso continua salvo. Você pode tentar de novo, com a mesma CLI ou outra, ou escrever o enunciado.
-      </p>
+      <p>Seu progresso continua salvo. Você pode tentar de novo, com a mesma CLI ou outra, ou escrever o enunciado.</p>
       <NewAttempt last={last} open={(cli) => newRefinementAttempt(processId, cli)} onChange={onChange} />
-    </div>
+    </Callout>
   );
 }
 
 function ProposalCard({ proposal }: { proposal: Proposal }) {
   return (
-    <Card className="gap-3 border-dashed">
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">Sugestão da IA</Badge>
-          <CardDescription>ainda não confirmada</CardDescription>
-        </div>
-        <CardTitle className="text-sm font-normal whitespace-pre-wrap">{proposal.statement}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
+    <Callout tone="ai" className="gap-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Badge variant="ai">Sugestão da IA</Badge>
+        <span>ainda não confirmada</span>
+      </div>
+      <p className="font-display max-w-[48ch] text-xl leading-snug font-semibold whitespace-pre-wrap">{proposal.statement}</p>
+      <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
         <ProposalList title="Ambiguidades encontradas" items={proposal.ambiguities} empty="Nenhuma ambiguidade apontada." />
         <ProposalList
           title="Informações faltantes"
           items={proposal.missingInformation}
           empty="Nenhuma informação faltante apontada."
         />
-      </CardContent>
-    </Card>
+      </div>
+    </Callout>
   );
 }
 
 function ProposalList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="text-xs font-semibold">{title}</h3>
+      <h4 className="text-lg leading-tight font-bold">{title}</h4>
       {items.length === 0 ? (
-        <p className="text-muted-foreground text-xs">{empty}</p>
+        <p className="text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="list-disc pl-5">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
           {items.map((item, index) => (
             <li key={index}>{item}</li>
           ))}
@@ -209,34 +199,34 @@ function StatementForm({
   }
 
   return (
-    <Card className="gap-3">
-      <form onSubmit={handleSubmit} className="contents">
-        <CardHeader>
-          <CardTitle className="text-sm">Seu enunciado</CardTitle>
-          <CardDescription>
-            {proposal
-              ? "Confirme a proposta como veio ou corrija o texto antes de confirmar."
-              : "Escreva o enunciado do problema. Ele só passa a valer depois da sua Confirmação."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <Label htmlFor="statement" className="sr-only">
-            Enunciado do problema
-          </Label>
-          <Textarea id="statement" value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} />
-          {error && <p className="text-destructive text-sm">{error}</p>}
-        </CardContent>
-        <CardFooter className="justify-end gap-2">
-          {proposal && (corrected || !fromProposal) && (
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => adoptProposal(proposal.statement)}>
-              {fromProposal ? "Voltar à proposta" : "Usar a proposta"}
-            </Button>
-          )}
-          <Button type="submit" disabled={saving || draft.trim() === ""}>
-            {saving ? "Confirmando…" : corrected ? "Confirmar enunciado corrigido" : "Confirmar enunciado"}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 pt-2">
+      <div className="flex flex-col gap-1">
+        <h4 className="text-xl leading-tight font-bold">Seu enunciado</h4>
+        <p className="text-muted-foreground">
+          {proposal
+            ? "Confirme a proposta como veio ou corrija o texto antes de confirmar."
+            : "Escreva o enunciado do problema. Ele só passa a valer depois da sua Confirmação."}
+        </p>
+      </div>
+      <Label htmlFor="statement" className="sr-only">
+        Enunciado do problema
+      </Label>
+      <Textarea id="statement" value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} className="min-h-28" />
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {proposal && (corrected || !fromProposal) && (
+          <Button type="button" variant="ghost" size="lg" disabled={saving} onClick={() => adoptProposal(proposal.statement)}>
+            {fromProposal ? "Voltar à proposta" : "Usar a proposta"}
           </Button>
-        </CardFooter>
-      </form>
-    </Card>
+        )}
+        <Button type="submit" size="lg" disabled={saving || draft.trim() === ""}>
+          {saving ? "Confirmando…" : corrected ? "Confirmar enunciado corrigido" : "Confirmar enunciado"}
+        </Button>
+      </div>
+    </form>
   );
 }

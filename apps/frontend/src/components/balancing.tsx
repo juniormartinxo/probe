@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ApiError,
   chooseOption,
@@ -11,12 +11,17 @@ import {
   type Recommendation,
 } from "@/api";
 import { AttemptList } from "@/components/attempt-list";
+import { KeepWords } from "@/components/keep-words";
 import { NewAttempt } from "@/components/new-attempt";
+import { AiWorking, Callout, StepSection } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { anchors } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
 import { stages } from "@/stages";
 
@@ -76,14 +81,11 @@ export function Balancing({ process, onChange }: { process: ProcessDetail; onCha
   // A Recomendação mais recente que veio: as linhas que ela sugere aparecem onde você ainda não escreveu.
   const made = process.recommendations.findLast((item) => item.recommendation !== null)?.recommendation ?? null;
   return (
-    <div className="flex flex-col gap-4 rounded-lg border p-4 text-sm">
-      <div>
-        <p className="text-xs font-medium">Balanceamento</p>
-        <p className="text-muted-foreground text-xs">
-          Compare as Opções aceitas sem notas nem pesos: o que cada uma ganha e perde, o esforço, a escala, a manutenção e a
-          reversibilidade. Uma Opção que viola uma Restrição é inviável e não pode ser escolhida, por melhor que seja no resto.
-        </p>
-      </div>
+    <StepSection
+      id={anchors.balancing}
+      title="Balanceamento"
+      description="Compare as Opções aceitas sem notas nem pesos: o que cada uma ganha e perde, o esforço, a escala, a manutenção e a reversibilidade. Uma Opção que viola uma Restrição é inviável e não pode ser escolhida, por melhor que seja no resto."
+    >
       <Matrix process={process} suggested={made} editable={open} onChange={onChange} />
       {process.currentStage === "B" && open && <RecommendationStatus processId={process.id} recommendation={latest} onChange={onChange} />}
       {made && <RecommendationView recommendation={made} matrix={process.comparisonMatrix} />}
@@ -100,7 +102,7 @@ export function Balancing({ process, onChange }: { process: ProcessDetail; onCha
         </details>
       )}
       <Choice process={process} editable={open} onChange={onChange} />
-    </div>
+    </StepSection>
   );
 }
 
@@ -120,34 +122,63 @@ function Matrix({
   const [editing, setEditing] = useState<string | null>(null);
   const recommendationId = process.recommendations.findLast((item) => item.recommendation !== null)?.id ?? null;
   const editingRow = process.comparisonMatrix.find((row) => row.option.id === editing);
+  const columns = process.comparisonMatrix.map((row) => {
+    const inviable = row.viability === "inviable";
+    const suggestion = suggested?.comparisons.find((item) => item.option.id === row.option.id) ?? null;
+    // Sem linha sua, a sugerida pela IA aparece identificada, até você aceitá-la ou escrever a sua.
+    const shown = row.comparison ?? (inviable ? null : suggestion);
+    return { row, inviable, shown, fromAi: row.comparison === null && shown !== null };
+  });
+  const cell = (column: (typeof columns)[number]) =>
+    cn("border-l p-4 align-top", column.fromAi && "bg-cobalt-soft", column.inviable && "text-muted-foreground");
+  const rowHead = "bg-card sticky left-0 z-1 p-4 text-left align-top font-semibold";
   return (
-    <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] border-collapse text-xs">
+    <div className="flex flex-col gap-4">
+      {/* Cada Opção é uma coluna: os textos são longos, e a comparação se lê dimensão a dimensão. */}
+      <ScrollRegion label="Matriz de comparação das Opções">
+        <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="text-muted-foreground text-left">
-              <th className="border-b p-2 font-medium">Opção</th>
-              <th className="border-b p-2 font-medium">Restrições</th>
-              {dimensions.map((dimension) => (
-                <th key={dimension.key} className="border-b p-2 font-medium">
-                  {dimension.name}
+            <tr>
+              <td className={rowHead} />
+              {columns.map((column) => (
+                <th key={column.row.option.id} scope="col" className={cn(cell(column), "min-w-44 font-normal")}>
+                  <MatrixHead column={column} editable={editable} onEdit={() => setEditing(column.row.option.id)} />
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
-            {process.comparisonMatrix.map((row) => (
-              <MatrixRow
-                key={row.option.id}
-                row={row}
-                suggestion={suggested?.comparisons.find((item) => item.option.id === row.option.id) ?? null}
-                editable={editable}
-                onEdit={() => setEditing(row.option.id)}
-              />
+          <tbody className="[&>tr]:border-t">
+            <tr>
+              <th scope="row" className={rowHead}>
+                Restrições
+              </th>
+              {columns.map((column) => (
+                <td key={column.row.option.id} className={cell(column)}>
+                  {column.row.viability === "viable" && "Atende"}
+                  {column.row.viability === "undecided" && "Sem decisão"}
+                  {column.inviable && (
+                    <span className="text-destructive">
+                      Inviável: viola {column.row.violations.map((violation) => `“${violation.statement}”`).join(", ")}
+                    </span>
+                  )}
+                </td>
+              ))}
+            </tr>
+            {dimensions.map((dimension) => (
+              <tr key={dimension.key}>
+                <th scope="row" className={rowHead}>
+                  {dimension.name}
+                </th>
+                {columns.map((column) => (
+                  <td key={column.row.option.id} className={cn(cell(column), "whitespace-pre-wrap")}>
+                    {column.shown ? column.shown[dimension.key] : <span className="text-muted-foreground">—</span>}
+                  </td>
+                ))}
+              </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {editingRow && (
         <ComparisonForm
           key={editingRow.option.id}
@@ -163,52 +194,65 @@ function Matrix({
   );
 }
 
-function MatrixRow({
-  row,
-  suggestion,
+// Rola para o lado quando a matriz não cabe, com a borda esmaecida enquanto há coluna escondida.
+function ScrollRegion({ label, children }: { label: string; children: ReactNode }) {
+  const region = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const element = region.current;
+    if (element) setMore(element.scrollWidth - element.clientWidth - element.scrollLeft > 4);
+  };
+  useEffect(() => {
+    const observer = new ResizeObserver(measure);
+    observer.observe(region.current!);
+    observer.observe(region.current!.firstElementChild!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="relative">
+      <div
+        ref={region}
+        onScroll={measure}
+        tabIndex={0}
+        role="region"
+        aria-label={label}
+        className="focus-visible:ring-ring/50 overflow-x-auto rounded-lg border outline-none focus-visible:ring-[3px]"
+      >
+        {children}
+      </div>
+      <div
+        aria-hidden
+        className={cn(
+          "from-foreground/20 pointer-events-none absolute inset-y-px right-px z-2 w-8 rounded-r-lg bg-linear-to-l to-transparent transition-opacity duration-150",
+          more ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
+
+function MatrixHead({
+  column: { row, inviable, fromAi },
   editable,
   onEdit,
 }: {
-  row: ComparisonMatrixRow;
-  suggestion: (ComparisonCells & { option: { id: string } }) | null;
+  column: { row: ComparisonMatrixRow; inviable: boolean; fromAi: boolean };
   editable: boolean;
   onEdit: () => void;
 }) {
-  const inviable = row.viability === "inviable";
-  // Sem linha sua, a sugerida pela IA aparece identificada, até você aceitá-la ou escrever a sua.
-  const shown = row.comparison ?? (inviable ? null : suggestion);
-  const fromAi = row.comparison === null && shown !== null;
   return (
-    <tr className={inviable ? "text-muted-foreground" : undefined}>
-      <td className="border-b p-2 align-top">
-        <span className={inviable ? "block line-through" : "block"}>{row.option.statement}</span>
-        {fromAi && (
-          <Badge variant="outline" className="mt-1 block w-fit text-[10px]">
-            Sugestão da IA
-          </Badge>
-        )}
-        {row.history.length > 0 && <span className="text-muted-foreground mt-1 block">{row.history.length} versão(ões) anterior(es)</span>}
-        {editable && !inviable && (
-          <Button variant="link" size="sm" className="mt-1 block h-auto p-0 text-xs" onClick={onEdit}>
-            {row.comparison ? "Reescrever" : fromAi ? "Revisar" : "Escrever"}
-          </Button>
-        )}
-      </td>
-      <td className="border-b p-2 align-top">
-        {row.viability === "viable" && "Atende"}
-        {row.viability === "undecided" && "Sem decisão"}
-        {inviable && (
-          <span className="text-destructive">
-            Inviável: viola {row.violations.map((violation) => `“${violation.statement}”`).join(", ")}
-          </span>
-        )}
-      </td>
-      {dimensions.map((dimension) => (
-        <td key={dimension.key} className={`border-b p-2 align-top whitespace-pre-wrap ${fromAi ? "italic" : ""}`}>
-          {shown ? shown[dimension.key] : "—"}
-        </td>
-      ))}
-    </tr>
+    <div className="flex flex-col items-start gap-2">
+      <span className={cn("font-display text-lg leading-tight font-bold", inviable && "line-through")}>
+        <KeepWords text={row.option.statement} />
+      </span>
+      {fromAi && <Badge variant="ai">Sugestão da IA</Badge>}
+      {row.history.length > 0 && <span className="text-muted-foreground text-xs">{row.history.length} versão(ões) anterior(es)</span>}
+      {editable && !inviable && (
+        <Button variant="outline" size="sm" onClick={onEdit}>
+          {row.comparison ? "Reescrever" : fromAi ? "Revisar" : "Escrever"}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -244,11 +288,11 @@ function ComparisonForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-xs font-medium">
+    <form onSubmit={submit} className="bg-background flex flex-col gap-4 rounded-lg p-4 sm:p-5">
+      <h4 className="text-lg leading-tight font-bold">
         Linha de “{row.option.statement}”
-        {fromSuggestion && <span className="text-muted-foreground font-normal"> · a partir da sugestão da IA</span>}
-      </p>
+        {fromSuggestion && <span className="text-muted-foreground font-sans text-sm font-normal"> · a partir da sugestão da IA</span>}
+      </h4>
       {row.comparison && suggestion && !fromSuggestion && row.comparison.recommendationId !== recommendationId && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-muted-foreground text-xs">A Recomendação mais recente sugere outra linha para esta Opção.</p>
@@ -266,10 +310,10 @@ function ComparisonForm({
           </Button>
         </div>
       )}
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {dimensions.map((dimension) => (
-          <div key={dimension.key} className="flex flex-col gap-1">
-            <Label htmlFor={`comparison-${row.option.id}-${dimension.key}`} className="text-xs font-normal">
+          <div key={dimension.key} className="flex flex-col gap-1.5">
+            <Label htmlFor={`comparison-${row.option.id}-${dimension.key}`}>
               {dimension.name}
             </Label>
             <Textarea
@@ -284,10 +328,10 @@ function ComparisonForm({
       </div>
       {error && <p className="text-destructive text-xs">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onDone}>
+        <Button type="button" variant="ghost" disabled={saving} onClick={onDone}>
           Cancelar
         </Button>
-        <Button type="submit" size="sm" disabled={saving || dimensions.some((dimension) => cells[dimension.key].trim() === "")}>
+        <Button type="submit" disabled={saving || dimensions.some((dimension) => cells[dimension.key].trim() === "")}>
           {saving ? "Gravando…" : "Gravar linha"}
         </Button>
       </div>
@@ -315,34 +359,33 @@ function RecommendationStatus({
 }) {
   const { saving, error, act } = useAction(onChange);
   if (recommendation?.status === "running") {
-    return <p className="text-muted-foreground rounded-md border p-3 text-sm">A IA está comparando as Opções…</p>;
+    return <AiWorking>A IA está comparando as Opções…</AiWorking>;
   }
   const last = recommendation?.attempts.at(-1);
   return (
     <div className="flex flex-col gap-2">
       {recommendation && recommendation.status !== "completed" && last ? (
-        <div className="flex flex-col gap-2 rounded-md border p-3">
-          <p className="text-sm">{attemptProblem(last)}</p>
+        <Callout tone="waiting">
+          <p className="font-semibold">{attemptProblem(last)}</p>
           {last.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{last.message}</p>}
           <NewAttempt last={last} open={(cli) => newRecommendationAttempt(processId, recommendation.id, cli)} onChange={onChange} />
-        </div>
+        </Callout>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground text-xs">
+        <Callout tone="ai" className="flex-row flex-wrap items-center justify-between gap-4">
+          <p className="max-w-[56ch]">
             A IA sugere a matriz das Opções viáveis, partindo das linhas que você já escreveu, e recomenda uma. A Escolha continua sua.
           </p>
           <Button
-            variant="outline"
-            size="sm"
+            variant={recommendation ? "outline" : "default"}
             disabled={saving}
             onClick={() => act(() => requestRecommendation(processId), "Não foi possível pedir a Recomendação à IA.")}
           >
             {saving ? "Pedindo…" : recommendation ? "Pedir nova Recomendação" : "Pedir Recomendação à IA"}
           </Button>
-        </div>
+        </Callout>
       )}
       {recommendation && <AttemptList attempts={recommendation.attempts} />}
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </div>
   );
 }
@@ -350,17 +393,15 @@ function RecommendationStatus({
 function RecommendationView({ recommendation, matrix }: { recommendation: Suggested; matrix: ComparisonMatrixRow[] }) {
   const now = matrix.find((row) => row.option.id === recommendation.option.id)?.viability;
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-dashed p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">Recomendação da IA</Badge>
-        <span className="font-medium">{recommendation.option.statement}</span>
-      </div>
-      <p className="text-xs whitespace-pre-wrap">{recommendation.rationale}</p>
+    <Callout tone="ai" className="gap-2">
+      <Badge variant="ai">Recomendação da IA</Badge>
+      <p className="font-display text-xl leading-tight font-bold">{recommendation.option.statement}</p>
+      <p className="max-w-[72ch] whitespace-pre-wrap">{recommendation.rationale}</p>
       {now !== "viable" && (
-        <p className="text-destructive text-xs">Esta Opção deixou de ser viável depois da Recomendação. Peça uma nova, se quiser.</p>
+        <p className="text-destructive">Esta Opção deixou de ser viável depois da Recomendação. Peça uma nova, se quiser.</p>
       )}
-      <p className="text-muted-foreground text-xs">É uma sugestão: ela só vira Escolha se você a registrar abaixo.</p>
-    </div>
+      <p className="text-muted-foreground">É uma sugestão: ela só vira Escolha se você a registrar abaixo.</p>
+    </Callout>
   );
 }
 
@@ -398,21 +439,21 @@ function Choice({ process, editable, onChange }: { process: ProcessDetail; edita
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-xs font-medium">Escolha</p>
+    <div id={anchors.choice} tabIndex={-1} className="flex scroll-mt-44 flex-col gap-4 border-t pt-6 outline-none">
+      <h4 className="text-xl leading-tight font-bold">Escolha</h4>
       {current && (
-        <div className="flex flex-col gap-1">
-          <p>
-            <span className="font-medium">{current.option.statement}</span>
-            <span className="text-muted-foreground text-xs"> · escolhida em {formatDate(current.chosenAt)}</span>
-          </p>
+        <div className="flex flex-col gap-3">
+          <div className="bg-ink text-paper flex flex-col gap-1 rounded-lg p-5">
+            <p className="font-display text-2xl leading-tight font-bold">{current.option.statement}</p>
+            <p className="text-ink-muted text-xs">escolhida em {formatDate(current.chosenAt)}</p>
+          </div>
           {chosenViability !== "viable" && (
-            <p className="text-destructive text-xs">
+            <p className="text-destructive font-semibold">
               Esta Opção não é mais viável (uma Restrição foi revista). Registre uma nova Escolha.
             </p>
           )}
           {current.discards.length > 0 && (
-            <ul className="text-muted-foreground text-xs">
+            <ul className="text-muted-foreground flex max-w-[72ch] flex-col gap-1">
               {current.discards.map((discard) => (
                 <li key={discard.option.id}>
                   Descartada “{discard.option.statement}”: {discard.reason}
@@ -421,44 +462,54 @@ function Choice({ process, editable, onChange }: { process: ProcessDetail; edita
             </ul>
           )}
           {viable.some((row) => row.option.id !== current.option.id && !current.discards.some((discard) => discard.option.id === row.option.id)) && (
-            <p className="text-destructive text-xs">Há uma Opção viável sem motivo de descarte. Registre a Escolha de novo.</p>
+            <p className="text-destructive">Há uma Opção viável sem motivo de descarte. Registre a Escolha de novo.</p>
           )}
         </div>
       )}
       {editable && !choosing && (
         <div>
-          <Button variant="outline" size="sm" onClick={startChoosing}>
+          <Button variant="outline" onClick={startChoosing}>
             Trocar a Escolha
           </Button>
         </div>
       )}
       {editable && choosing && (
-        <form onSubmit={submit} className="flex flex-col gap-2">
-          {viable.length === 0 && <p className="text-muted-foreground text-xs">Nenhuma Opção aceita é viável agora.</p>}
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-muted-foreground mb-1 text-xs">Qual Opção você escolhe?</legend>
-            {viable.map((row) => (
-              <label key={row.option.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`choice-${process.id}`}
-                  checked={optionId === row.option.id}
-                  disabled={saving}
-                  onChange={() => setOptionId(row.option.id)}
-                />
-                {row.option.statement}
-              </label>
-            ))}
-          </fieldset>
+        <form onSubmit={submit} className="flex flex-col gap-5">
+          {viable.length === 0 && <p className="text-muted-foreground">Nenhuma Opção aceita é viável agora.</p>}
+          {viable.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p id={`choice-${process.id}`} className="font-semibold">
+                Qual Opção você escolhe?
+              </p>
+              <RadioGroup
+                aria-labelledby={`choice-${process.id}`}
+                value={optionId ?? ""}
+                onValueChange={setOptionId}
+                disabled={saving}
+                className="gap-2"
+              >
+                {viable.map((row) => (
+                  <Label
+                    key={row.option.id}
+                    htmlFor={`choice-${row.option.id}`}
+                    className="hover:border-foreground has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-cobalt-soft items-start gap-3 rounded-md border bg-white px-4 py-3 text-base transition-colors"
+                  >
+                    <RadioGroupItem value={row.option.id} id={`choice-${row.option.id}`} />
+                    {row.option.statement}
+                  </Label>
+                ))}
+              </RadioGroup>
+            </div>
+          )}
           {process.comparisonMatrix.some((row) => row.viability !== "viable") && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground">
               Opções inviáveis ou sem decisão de viabilidade não podem ser escolhidas.
             </p>
           )}
           {optionId &&
             others.map((row) => (
-              <div key={row.option.id} className="flex flex-col gap-1">
-                <Label htmlFor={`discard-${row.option.id}`} className="text-xs font-normal">
+              <div key={row.option.id} className="flex flex-col gap-1.5">
+                <Label htmlFor={`discard-${row.option.id}`}>
                   Por que descartar “{row.option.statement}”?
                 </Label>
                 <Textarea
@@ -473,13 +524,12 @@ function Choice({ process, editable, onChange }: { process: ProcessDetail; edita
           {error && <p className="text-destructive text-xs">{error}</p>}
           <div className="flex justify-end gap-2">
             {current && (
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setChoosing(false)}>
+              <Button type="button" variant="ghost" disabled={saving} onClick={() => setChoosing(false)}>
                 Cancelar
               </Button>
             )}
             <Button
               type="submit"
-              size="sm"
               disabled={saving || !optionId || others.some((row) => (reasons[row.option.id] ?? "").trim() === "")}
             >
               {saving ? "Registrando…" : current ? "Registrar nova Escolha" : "Registrar Escolha"}

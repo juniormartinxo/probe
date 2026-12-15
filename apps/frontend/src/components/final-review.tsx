@@ -7,11 +7,14 @@ import {
   OriginSection,
   PlanSection,
   ProblemSection,
+  ReportHeadingLevel,
   ReportView,
 } from "@/components/report-view";
+import { Callout, StepSection } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { anchors } from "@/process-progress";
 
 const blockerText: Record<FinalizationBlocker["reason"], string> = {
   blocking_pendencies: "Há Pendências abertas: resolva-as antes de finalizar.",
@@ -76,54 +79,58 @@ export function FinalReviewSection({ process, onChange }: { process: ProcessDeta
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border-2 p-4 text-sm">
-      <div>
-        <h2 className="text-sm font-semibold">Revisão final</h2>
-        <p className="text-muted-foreground text-xs">
-          Confira o que será congelado. Depois da Finalização, o Processo fica somente leitura e o relatório pode ser consultado aqui.
-        </p>
-      </div>
-      {loadError && <p className="text-destructive text-xs">Não foi possível carregar a Revisão final.</p>}
-      {!review && !loadError && <p className="text-muted-foreground text-xs">Carregando…</p>}
+    <StepSection
+      id={anchors.finalReview}
+      title="Revisão final"
+      description="Confira o que será congelado. Depois da Finalização, o Processo fica somente leitura e o relatório pode ser consultado aqui."
+    >
+      {loadError && <p className="text-destructive">Não foi possível carregar a Revisão final.</p>}
+      {!review && !loadError && <p className="text-muted-foreground">Carregando…</p>}
       {review && (
-        <>
-          <OriginSection report={review.report} />
-          <ProblemSection report={review.report} />
-          <ConstraintsAndPreferencesSection report={review.report} />
-          <ChoiceSection report={review.report} />
-          <DiscardsSection report={review.report} />
-          <PlanSection report={review.report} />
-          <details className="rounded-md border p-3">
-            <summary className="cursor-pointer text-xs font-medium">Prévia do relatório completo</summary>
-            <div className="mt-3">
-              <ReportView report={review.report} />
-            </div>
-          </details>
+        <div className="flex flex-col gap-9">
+          <ReportHeadingLevel value={4}>
+            <OriginSection report={review.report} />
+            <ProblemSection report={review.report} />
+            <ConstraintsAndPreferencesSection report={review.report} />
+            <ChoiceSection report={review.report} />
+            <DiscardsSection report={review.report} />
+            <PlanSection report={review.report} />
+            <details>
+              <summary className="font-semibold">Prévia do relatório completo</summary>
+              <div className="mt-5 border-t pt-7">
+                <ReportView report={review.report} />
+              </div>
+            </details>
+          </ReportHeadingLevel>
           {review.blockers.length > 0 ? (
-            <div className="rounded-md border border-dashed p-3">
-              <p className="text-xs font-medium">O que ainda impede a Finalização</p>
-              <ul className="flex list-disc flex-col gap-0.5 pl-5 text-xs">
+            <Callout tone="danger">
+              <h4 className="text-lg leading-tight font-bold">O que ainda impede a Finalização</h4>
+              <ul className="flex list-disc flex-col gap-1 pl-5">
                 {review.blockers.map((blocker) => (
                   <li key={blocker.reason}>{blockerText[blocker.reason]}</li>
                 ))}
               </ul>
-            </div>
+            </Callout>
           ) : (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-start gap-2">
+            <div className="bg-background flex flex-col gap-5 rounded-lg p-5 sm:p-6">
+              <div className="flex items-start gap-3">
                 <Checkbox id="final-review-confirmed" checked={confirmed} disabled={saving} onCheckedChange={(checked) => setConfirmedFor(checked === true ? review.fingerprint : null)} />
                 <Label htmlFor="final-review-confirmed" className="font-normal">
                   Revisei o problema, as Restrições, a Escolha, as concessões e o plano, e quero congelar esta Decisão.
                 </Label>
               </div>
-              <Button className="self-start" disabled={!confirmed || saving} onClick={finalize}>
+              <Button size="lg" className="self-start" disabled={!confirmed || saving} onClick={finalize}>
                 {saving ? "Finalizando…" : "Finalizar o Processo"}
               </Button>
             </div>
           )}
-          {error && <p className="text-destructive text-xs">{error}</p>}
-        </>
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       )}
-    </section>
+    </StepSection>
   );
 }

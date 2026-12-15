@@ -13,12 +13,14 @@ import {
 } from "@/api";
 import { AttemptList } from "@/components/attempt-list";
 import { NewAttempt } from "@/components/new-attempt";
+import { AiWorking, Callout } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
+import { anchors } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
 
 const originText = { proposal: "síntese da IA aceita como veio", corrected: "corrigida a partir da síntese da IA" } as const;
@@ -45,10 +47,14 @@ export function BlockSynthesis({
 }) {
   const request = block.synthesisRequests.at(-1) ?? null;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-4">
-      <h3 className="text-sm font-semibold">Síntese do Bloco {block.number}</h3>
+    <div
+      id={anchors.synthesis(block.number)}
+      tabIndex={-1}
+      className="mt-3 flex scroll-mt-44 flex-col gap-3 border-t pt-6 outline-none"
+    >
+      <h4 className="text-xl leading-tight font-bold">Síntese do Bloco {block.number}</h4>
       {block.inherited && !block.synthesis && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground max-w-[72ch]">
           Respostas herdadas do Processo de origem: só valem neste Processo depois que você confirmar a síntese deste Bloco. Antes disso,
           você pode alterá-las.
         </p>
@@ -74,7 +80,7 @@ function Confirmed({ synthesis }: { synthesis: ConfirmedSynthesis }) {
           {originText[synthesis.origin]} · {formatDate(synthesis.confirmedAt)}
         </span>
       </div>
-      <p className="text-sm whitespace-pre-wrap">{synthesisInForce(synthesis)}</p>
+      <p className="max-w-[72ch] text-base whitespace-pre-wrap">{synthesisInForce(synthesis)}</p>
       {synthesis.corrections.length > 0 && (
         <details className="text-muted-foreground text-xs">
           <summary className="cursor-pointer">
@@ -130,7 +136,7 @@ function UnconfirmedSynthesis({
 
   const ask = (label: string) => (
     <div>
-      <Button variant="outline" size="sm" disabled={sending} onClick={() => send(() => requestSynthesis(processId, block.id))}>
+      <Button disabled={sending} onClick={() => send(() => requestSynthesis(processId, block.id))}>
         {sending ? "Pedindo…" : label}
       </Button>
     </div>
@@ -139,42 +145,42 @@ function UnconfirmedSynthesis({
   let content;
   if (!request) {
     content = isBlockComplete(block) ? (
-      <>
-        <p className="text-muted-foreground text-sm">
+      <Callout tone="ai" className="flex-row flex-wrap items-center justify-between gap-4">
+        <p className="max-w-[56ch]">
           A IA resume o que você respondeu e sugere quais Pontos as respostas já cobrem. Nada vale até você confirmar.
         </p>
         {ask("Pedir síntese do Bloco")}
-      </>
+      </Callout>
     ) : (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground max-w-[72ch]">
         Responda cada Pergunta, ou registre que não sabe, para a IA sintetizar o Bloco. Até a síntese ser confirmada, as
         respostas são provisórias.
       </p>
     );
   } else if (request.status === "running") {
-    content = <p className="text-muted-foreground text-sm">A IA está sintetizando o Bloco…</p>;
+    content = <AiWorking>A IA está sintetizando o Bloco…</AiWorking>;
   } else if (!request.proposal) {
     const last = request.attempts.at(-1)!;
     content = (
-      <>
-        <p className="text-sm">{attemptProblem(last)}</p>
+      <Callout tone="waiting">
+        <p className="font-semibold">{attemptProblem(last)}</p>
         {last.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{last.message}</p>}
         <NewAttempt
           last={last}
           open={(cli) => newSynthesisAttempt(processId, block.id, request.id, cli)}
           onChange={onChange}
         />
-      </>
+      </Callout>
     );
   } else if (request.proposal.outdated) {
     content = (
-      <>
-        <p className="text-sm">
+      <Callout tone="waiting">
+        <p className="font-semibold">
           Uma resposta do Bloco mudou depois desta síntese; ela não pode mais ser confirmada. Peça uma nova síntese.
         </p>
         <p className="text-muted-foreground text-xs whitespace-pre-wrap">{request.proposal.synthesis}</p>
         {ask("Pedir nova síntese")}
-      </>
+      </Callout>
     );
   } else {
     content = (
@@ -246,7 +252,7 @@ function ProposalForm({
         code === "synthesis_outdated"
           ? "Uma resposta mudou depois desta síntese. Peça uma nova síntese."
           : code === "no_constraint_or_preference"
-            ? "Para dar por coberto o Ponto das Restrições e Preferências, registre ao menos uma delas acima."
+            ? "Para dar por coberto o Ponto das Restrições e Preferências, registre ao menos uma delas nesta Etapa."
             : "Não foi possível confirmar a síntese. O que você escreveu continua aqui; tente de novo.",
       );
     } finally {
@@ -261,10 +267,10 @@ function ProposalForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Badge variant="outline">Sugestão da IA</Badge>
-        <span className="text-muted-foreground text-xs">Confirme como veio ou corrija o texto.</span>
+    <form onSubmit={submit} className="border-primary bg-cobalt-soft flex flex-col gap-5 rounded-lg border border-dashed p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Badge variant="ai">Sugestão da IA</Badge>
+        <span>Confirme como veio ou corrija o texto.</span>
       </div>
       <Label htmlFor={`synthesis-${block.id}`} className="sr-only">
         Síntese do Bloco
@@ -277,13 +283,13 @@ function ProposalForm({
         onChange={(event) => setText(event.target.value)}
       />
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs font-medium">Pontos que as respostas já cobrem</legend>
+      <fieldset className="flex flex-col gap-4">
+        <legend className="font-display mb-3 text-lg leading-tight font-bold">Pontos que as respostas já cobrem</legend>
         {proposal.coverage.map(({ stagePoint, covered: suggested, reason }) => {
           const id = `coverage-${block.id}-${stagePoint.key}`;
           const stillOpen = open.has(stagePoint.key);
           return (
-            <div key={stagePoint.key} className="flex items-start gap-2">
+            <div key={stagePoint.key} className="flex items-start gap-3">
               <Checkbox
                 id={id}
                 checked={stillOpen && covered.has(stagePoint.key)}
@@ -291,9 +297,9 @@ function ProposalForm({
                 onCheckedChange={(checked) => toggle(stagePoint.key, checked === true)}
               />
               <Label htmlFor={id} className="flex flex-col items-start gap-0.5 font-normal">
-                <span>
+                <span className="font-semibold">
                   {stagePoint.name}
-                  {!stillOpen && <span className="text-muted-foreground"> · já não está aberto</span>}
+                  {!stillOpen && <span className="text-muted-foreground font-normal"> · já não está aberto</span>}
                 </span>
                 <span className="text-muted-foreground text-xs">
                   A IA sugere {suggested ? "coberto" : "ainda aberto"}: {reason}
@@ -305,9 +311,9 @@ function ProposalForm({
       </fieldset>
 
       {proposal.ambiguousAnswers.length > 0 && (
-        <div className="flex flex-col gap-1 text-xs">
-          <p className="font-medium">Respostas que a IA achou ambíguas</p>
-          <ul className="text-muted-foreground list-disc pl-4">
+        <div className="flex flex-col gap-1">
+          <p className="font-display text-lg leading-tight font-bold">Respostas que a IA achou ambíguas</p>
+          <ul className="list-disc pl-5">
             {proposal.ambiguousAnswers.map((item) => (
               <li key={item.questionId}>
                 {questionLabel(item.questionId)}: {item.reason}
@@ -320,7 +326,7 @@ function ProposalForm({
 
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="flex justify-end">
-        <Button type="submit" size="sm" disabled={saving || text.trim() === ""}>
+        <Button type="submit" disabled={saving || text.trim() === ""}>
           {saving ? "Confirmando e avaliando conflitos…" : corrected ? "Confirmar síntese corrigida" : "Confirmar síntese"}
         </Button>
       </div>

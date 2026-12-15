@@ -9,14 +9,16 @@ import {
   type ProcessDetail,
   type Stage,
   type StageAssessment,
-  type StageConfirmation,
   undecidedConflictStatuses,
 } from "@/api";
+import { DistributionBar } from "@/components/distribution-bar";
+import { Callout, StepSection } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
+import { anchors } from "@/process-progress";
 import { stageName, stages } from "@/stages";
 
 const choiceText: Record<AssessmentChoice, string> = {
@@ -46,7 +48,7 @@ const confirmErrorText: Record<string, string> = {
   stage_not_current: "Esta Etapa já não é a atual.",
   pending_option_suggestions: "Há sugestões de Opção da IA sem resposta sua, ou uma proposta em andamento. Aceite ou descarte cada uma antes de confirmar.",
   undecided_options: "Há Opções cuja viabilidade ainda espera o Jev ou a sua decisão. Decida antes de confirmar.",
-  no_viable_option: "Nenhuma Opção aceita atende às Restrições. Veja acima os impedimentos.",
+  no_viable_option: "Nenhuma Opção aceita atende às Restrições. Veja os impedimentos nas Opções.",
   choice_required: "Registre a sua Escolha, com o motivo de cada descarte, antes de confirmar.",
   chosen_option_not_viable: "A Opção escolhida deixou de ser viável. Registre uma nova Escolha.",
   discard_reasons_required: "Há uma Opção viável sem motivo de descarte na Escolha. Registre a Escolha de novo.",
@@ -165,17 +167,11 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
   const confirmLabel = confirming ? "Confirmando…" : `Confirmar Etapa ${stage}`;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4">
-      <div>
-        <h3 className="text-sm font-semibold">
-          Confirmação da Etapa {stage} · {stageName(stage)}
-        </h3>
-        <p className="text-muted-foreground text-xs">
-          Todos os Pontos estão cobertos ou inaplicáveis. O Jev avalia se as respostas confirmadas cobrem cada Ponto; a
-          Avaliação informa, e quem confirma é você.
-        </p>
-      </div>
-
+    <StepSection
+      id={anchors.confirmation}
+      title={`Confirmação da Etapa ${stage} · ${stageName(stage)}`}
+      description="Todos os Pontos estão cobertos ou inaplicáveis. O Jev avalia se as respostas confirmadas cobrem cada Ponto; a Avaliação informa, e quem confirma é você."
+    >
       {unknown.length > 0 && (
         <p className="text-destructive text-sm">
           {unknown.length === 1 ? "Uma Pendência de informação desconhecida" : `${unknown.length} Pendências de informação desconhecida`}{" "}
@@ -208,7 +204,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
         <div className="flex flex-col gap-2">
           <p className="text-muted-foreground text-sm">Nenhum Ponto foi coberto por Bloco: não há cobertura para o Jev avaliar.</p>
           <div>
-            <Button size="sm" disabled={busy || blocking.length > 0} onClick={() => confirm()}>
+            <Button size="lg" disabled={busy || blocking.length > 0} onClick={() => confirm()}>
               {confirmLabel}
             </Button>
           </div>
@@ -216,7 +212,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
       ) : latest === null ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground text-sm">Peça a Avaliação do Jev para ver a opinião dele ao lado da sugestão da IA.</p>
-          <Button variant="outline" size="sm" disabled={busy} onClick={assess}>
+          <Button disabled={busy} onClick={assess}>
             {assessing ? "Avaliando…" : "Pedir Avaliação do Jev"}
           </Button>
         </div>
@@ -225,7 +221,7 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
           <p className="text-muted-foreground text-sm">
             As respostas confirmadas ou os Pontos cobertos mudaram depois da última Avaliação. Peça uma Avaliação nova.
           </p>
-          <Button variant="outline" size="sm" disabled={busy} onClick={assess}>
+          <Button disabled={busy} onClick={assess}>
             {assessing ? "Avaliando…" : "Avaliar de novo"}
           </Button>
         </div>
@@ -257,17 +253,17 @@ export function StageConfirmationPanel({ process, onChange }: { process: Process
             />
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={assess}>
+            <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={assess}>
               {assessing ? "Avaliando…" : "Avaliar de novo"}
             </Button>
-            <Button type="submit" size="sm" disabled={busy || blocking.length > 0 || (against && justification.trim() === "")}>
+            <Button type="submit" size="lg" disabled={busy || blocking.length > 0 || (against && justification.trim() === "")}>
               {confirmLabel}
             </Button>
           </div>
         </form>
       )}
       {error && <p className="text-destructive text-sm">{error}</p>}
-    </div>
+    </StepSection>
   );
 }
 
@@ -289,8 +285,8 @@ function FailedAssessment({
   onConfirm: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm">{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
+    <Callout tone="waiting">
+      <p className="font-semibold">{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
       {assessment.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{assessment.message}</p>}
       <p className="text-muted-foreground text-xs">
         Você pode tentar de novo ou confirmar a Etapa sem Avaliação; a Confirmação registra que o Jev não avaliou.
@@ -303,7 +299,7 @@ function FailedAssessment({
           {confirming ? "Confirmando…" : "Confirmar sem Avaliação"}
         </Button>
       </div>
-    </div>
+    </Callout>
   );
 }
 
@@ -311,8 +307,8 @@ function FailedAssessment({
 // como veio, alta ou baixa.
 function AssessmentList({ assessment }: { assessment: StageAssessment }) {
   return (
-    <div className="flex flex-col gap-2">
-      <ul className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <ul className="divide-y border-y">
         {assessment.assessments.map((item) => (
           <AssessmentItem key={item.stagePoint.key} item={item} />
         ))}
@@ -325,58 +321,55 @@ function AssessmentList({ assessment }: { assessment: StageAssessment }) {
 }
 
 function AssessmentItem({ item }: { item: Assessment }) {
-  const { yes, no, insufficient } = item.probabilities;
   return (
-    <li className="flex flex-col gap-1 rounded-md border p-3 text-sm">
+    <li className="flex flex-col gap-3 py-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{item.stagePoint.name}</span>
-        {item.disagreesWithAi && <Badge variant="outline">IA e Jev discordam</Badge>}
+        <h4 className="text-lg leading-tight font-bold">{item.stagePoint.name}</h4>
+        {item.disagreesWithAi && <Badge variant="warning">IA e Jev discordam</Badge>}
         {item.disagreesWithCoverage && <Badge variant="destructive">Jev não confirma a cobertura</Badge>}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-muted-foreground text-xs">Sugestão da IA</span>
+      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <div className="flex flex-col items-start gap-1.5">
+          <Badge variant="ai">Sugestão da IA</Badge>
           {item.aiSuggestion ? (
-            <span className="text-xs">
-              <span className="font-medium">{item.aiSuggestion.covered ? "cobre" : "não cobre"}</span> · {item.aiSuggestion.reason}
-            </span>
+            <p>
+              <span className="font-semibold">{item.aiSuggestion.covered ? "cobre" : "não cobre"}</span> · {item.aiSuggestion.reason}
+            </p>
           ) : (
-            <span className="text-muted-foreground text-xs">sem sugestão</span>
+            <p className="text-muted-foreground">sem sugestão</p>
           )}
         </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-muted-foreground text-xs">Avaliação do Jev</span>
-          <span className="text-xs">
-            <span className="font-medium">{choiceText[item.choice]}</span> · confiança {percent(item.confidence)}
-          </span>
-          <span className="text-muted-foreground text-xs">
-            sim {percent(yes)} · não {percent(no)} · insuficiente {percent(insufficient)}
-          </span>
+        <div className="flex flex-col gap-1.5">
+          <Badge variant="outline">Avaliação do Jev</Badge>
+          <p>
+            <span className="font-semibold">{choiceText[item.choice]}</span> · confiança {percent(item.confidence)}
+          </p>
+          <DistributionBar probabilities={item.probabilities} yesIs="good" />
         </div>
       </div>
     </li>
   );
 }
 
-// Etapas já confirmadas, com o que a Confirmação registrou.
-export function ConfirmedStages({ confirmations }: { confirmations: StageConfirmation[] }) {
-  if (confirmations.length === 0) return null;
+// Uma Etapa já confirmada, com o que a Confirmação registrou: a justificativa e a Avaliação em que ela
+// se apoiou. A data já está no cabeçalho da coluna.
+export function ConfirmedStage({ process, stage }: { process: ProcessDetail; stage: Stage }) {
+  const confirmation = process.stageConfirmations.find((item) => item.stage === stage);
+  if (!confirmation) return null;
+  const assessment = process.stageAssessments.find((item) => item.id === confirmation.stageAssessmentId);
+  const shown = assessment?.status === "completed" ? assessment : null;
+  if (!confirmation.justification && !shown) return null;
   return (
-    <ul className="flex flex-col gap-1 text-sm">
-      {confirmations.map((confirmation) => (
-        <li key={confirmation.stage} className="flex flex-col gap-0.5">
-          <span>
-            <Badge variant="secondary">Confirmada</Badge> Etapa {confirmation.stage} · {stageName(confirmation.stage)} ·{" "}
-            <span className="text-muted-foreground text-xs">
-              {formatDate(confirmation.confirmedAt)}
-              {confirmation.withoutAssessment ? " · sem Avaliação do Jev" : ""}
-            </span>
-          </span>
-          {confirmation.justification && (
-            <span className="text-muted-foreground text-xs whitespace-pre-wrap">Justificativa: {confirmation.justification}</span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3 text-sm">
+      {confirmation.justification && <p className="max-w-[72ch] whitespace-pre-wrap">Justificativa: {confirmation.justification}</p>}
+      {shown && (
+        <details>
+          <summary>Avaliação do Jev</summary>
+          <div className="mt-3">
+            <AssessmentList assessment={shown} />
+          </div>
+        </details>
+      )}
+    </div>
   );
 }

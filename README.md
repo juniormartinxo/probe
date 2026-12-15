@@ -18,7 +18,7 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 
 **[Conheça o PROBE no site](https://probe.juniormartins.dev)** · [Relatório de exemplo (PDF)](docs/exemplo/relatorio.pdf) · [Decisões de projeto](docs/adr/)
 
-<img src="docs/assets/relatorio.png" alt="Relatório da Decisão de um Processo finalizado, com o resumo, a Escolha, os descartes e o plano de execução" width="820">
+<img src="docs/assets/relatorio.png" alt="Processo finalizado, com as cinco colunas do PROBE: o problema, as Restrições, as Opções, a Escolha com ganhos e perdas e o plano de execução" width="820">
 
 </div>
 

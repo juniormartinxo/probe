@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { CheckIcon, CircleIcon, MinusIcon } from "lucide-react";
 import {
   ApiError,
   declareInapplicable,
@@ -9,6 +10,7 @@ import {
   type ProcessDetail,
   type Stage,
   type StagePointState,
+  type StagePointStatus,
 } from "@/api";
 import { AttemptList } from "@/components/attempt-list";
 import { NewAttempt } from "@/components/new-attempt";
@@ -20,79 +22,140 @@ import { ConstraintsAndPreferences } from "@/components/constraints-and-preferen
 import { Options } from "@/components/options";
 import { Questionnaire } from "@/components/questionnaire";
 import { Reassessments } from "@/components/reassessments";
-import { ConfirmedStages, StageConfirmationPanel } from "@/components/stage-confirmation";
-import { Badge } from "@/components/ui/badge";
+import { AiWorking, Callout, StepSection } from "@/components/section";
+import { ConfirmedStage, StageConfirmationPanel } from "@/components/stage-confirmation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { anchors, nextStep } from "@/process-progress";
 import { attemptProblem } from "@/refinement";
-import { stageName, stagePointStatusText, stages } from "@/stages";
+import { stagePointStatusText, stages } from "@/stages";
 
-// Etapa atual: os Pontos (abertos, cobertos, inaplicáveis ou com a ausência registrada), as
-// Restrições e Preferências, as Opções, o Balanceamento, o Plano de execução, o que precisa ser revisto, as respostas em conflito, as Pendências e os Blocos de Perguntas da IA, cada um com a sua síntese. Só aparece depois da Confirmação do enunciado.
+// O que pede a decisão do usuário e bloqueia a Confirmação: o que precisa ser revisto, as respostas em
+// conflito e as Pendências. Vem antes de tudo na coluna da Etapa atual, qualquer que seja a Etapa das
+// respostas envolvidas.
+export function StageAttention({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
+  return (
+    <>
+      <Reassessments process={process} onChange={onChange} />
+      <Conflicts process={process} onChange={onChange} />
+      <OpenPendencies process={process} />
+    </>
+  );
+}
+
+// O trabalho de uma Etapa: na atual, os Pontos (abertos, cobertos, inaplicáveis ou com a ausência
+// registrada), o pedido de Perguntas e a Confirmação; em qualquer uma já aberta, o que é próprio dela
+// (as Restrições e Preferências, as Opções, o Balanceamento ou o Plano de execução) e os Blocos de
+// Perguntas da IA, cada um com a sua síntese. Só aparece depois da Confirmação do enunciado.
 // `onChange` recarrega o Processo depois de cada ação.
-export function StageSection({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
-  const blockRequest = process.blockRequests.at(-1) ?? null;
-  const stageBlocks = process.blocks.filter((block) => block.stage === process.currentStage);
+export function StageSection({ process, stage, onChange }: { process: ProcessDetail; stage: Stage; onChange: () => void }) {
+  const current = stage === process.currentStage;
+  const blockRequest = current ? (process.blockRequests.at(-1) ?? null) : null;
+  const stageBlocks = process.blocks.filter((block) => block.stage === stage).toSorted((a, b) => a.number - b.number);
   // Um Bloco novo cabe quando a última solicitação não trouxe Bloco (nova tentativa) ou quando todo
   // Bloco da Etapa tem a síntese confirmada e ainda há Pontos abertos.
   const pendingRequest = blockRequest !== null && blockRequest.status !== "completed";
   const canAskNewBlock =
-    stageBlocks.every((block) => block.synthesis !== null) && process.openStagePoints.length > 0;
-  return (
-    <section className="flex flex-col gap-3">
-      <ConfirmedStages confirmations={process.stageConfirmations} />
-      <h2 className="text-sm font-semibold">
-        Etapa {process.currentStage} · {stageName(process.currentStage)}
-      </h2>
-      <StagePoints processId={process.id} points={process.stagePoints} onChange={onChange} />
-      <ConstraintsAndPreferences process={process} onChange={onChange} />
-      <Options process={process} onChange={onChange} />
-      <Balancing process={process} onChange={onChange} />
-      <ExecutionPlan process={process} onChange={onChange} />
-      <Reassessments process={process} onChange={onChange} />
-      <Conflicts process={process} onChange={onChange} />
-      <OpenPendencies process={process} />
-      {blocksInStageOrder(process).map((block) => (
-        <div key={block.id} className="flex flex-col gap-2">
-          <Questionnaire
-            processId={process.id}
-            block={block}
-            underReassessment={new Set(process.reassessments.map((reassessment) => reassessment.question.id))}
-            impactAssessments={process.impactAssessments}
-            onChange={onChange}
-          />
-          <BlockSynthesis
-            processId={process.id}
-            block={block}
-            openStagePoints={process.openStagePoints}
-            awaitingStage={stageIndex(block.stage) > stageIndex(process.currentStage)}
-            onChange={onChange}
-          />
-        </div>
-      ))}
-      {(pendingRequest || canAskNewBlock) && (
-        <BlockRequestStatus
+    current && stageBlocks.every((block) => block.synthesis !== null) && process.openStagePoints.length > 0;
+
+  const points = <StagePoints key="points" processId={process.id} points={process.stagePoints} onChange={onChange} />;
+  const work: Part = {
+    key: "work",
+    anchors: [anchors.suggestions, anchors.viability, anchors.choice, anchors.plan],
+    content: (
+      <>
+        {stage === "R" && <ConstraintsAndPreferences process={process} onChange={onChange} />}
+        {stage === "O" && <Options process={process} onChange={onChange} />}
+        {stage === "B" && <Balancing process={process} onChange={onChange} />}
+        {stage === "E" && <ExecutionPlan process={process} onChange={onChange} />}
+      </>
+    ),
+  };
+  const blocks: Part[] = stageBlocks.map((block) => ({
+    key: block.id,
+    anchors: [anchors.block(block.number), anchors.synthesis(block.number)],
+    content: (
+      <StepSection
+        id={anchors.block(block.number)}
+        title={`Bloco ${block.number}`}
+        description={block.inherited ? "Respostas herdadas" : undefined}
+      >
+        <Questionnaire
           processId={process.id}
-          blockRequest={pendingRequest ? blockRequest : null}
-          first={process.blocks.length === 0}
+          block={block}
+          underReassessment={new Set(process.reassessments.map((reassessment) => reassessment.question.id))}
+          impactAssessments={process.impactAssessments}
           onChange={onChange}
         />
-      )}
-      {blockRequest && <AttemptList attempts={blockRequest.attempts} />}
-      {process.openStagePoints.length === 0 && !pendingRequest && !process.readyForFinalReview && (
-        <StageConfirmationPanel process={process} onChange={onChange} />
-      )}
-    </section>
+        <BlockSynthesis
+          processId={process.id}
+          block={block}
+          openStagePoints={process.openStagePoints}
+          awaitingStage={stageIndex(block.stage) > stageIndex(process.currentStage)}
+          onChange={onChange}
+        />
+      </StepSection>
+    ),
+  }));
+
+  if (!current) {
+    return (
+      <>
+        <ConfirmedStage key="confirmed" process={process} stage={stage} />
+        {[work, ...blocks].map((part) => (
+          <Fragment key={part.key}>{part.content}</Fragment>
+        ))}
+      </>
+    );
+  }
+
+  const request: Part | null = (pendingRequest || canAskNewBlock || blockRequest) && {
+    key: "request",
+    anchors: [anchors.request],
+    content: (
+      <div id={anchors.request} tabIndex={-1} className="flex scroll-mt-44 flex-col gap-3 outline-none">
+        {(pendingRequest || canAskNewBlock) && (
+          <BlockRequestStatus
+            processId={process.id}
+            blockRequest={pendingRequest ? blockRequest : null}
+            first={process.blocks.length === 0}
+            onChange={onChange}
+          />
+        )}
+        {blockRequest && <AttemptList attempts={blockRequest.attempts} />}
+      </div>
+    ),
+  };
+  const confirmation: Part | null = process.openStagePoints.length === 0 && !pendingRequest && !process.readyForFinalReview
+    ? {
+        key: "confirmation",
+        anchors: [anchors.confirmation],
+        content: <StageConfirmationPanel process={process} onChange={onChange} />,
+      }
+    : null;
+
+  // O que o próximo passo pede vem primeiro; os Pontos, logo depois; o resto, na ordem da Etapa. As
+  // chaves mantêm montado o que muda de lugar: nada do que está nos campos se perde.
+  const parts = [work, ...blocks, request, confirmation].filter((part) => part !== null);
+  const target = blockRequest?.status === "running" ? anchors.request : nextStep(process)?.target;
+  const first = parts.find((part) => target !== undefined && part.anchors.includes(target));
+  return (
+    <>
+      {[
+        first && <Fragment key={first.key}>{first.content}</Fragment>,
+        points,
+        ...parts.filter((part) => part !== first).map((part) => <Fragment key={part.key}>{part.content}</Fragment>),
+      ]}
+    </>
   );
 }
 
-const stageIndex = (stage: Stage) => stages.findIndex((item) => item.stage === stage);
+// Uma parte da coluna e as âncoras do próximo passo que ficam nela.
+type Part = { key: string; anchors: string[]; content: ReactNode };
 
-// Os Blocos na ordem do PROBE e, em cada Etapa, na ordem em que vieram: os de Respostas herdadas nascem
-// com o Desdobramento, antes dos Blocos da IA das Etapas anteriores.
-const blocksInStageOrder = (process: ProcessDetail) =>
-  process.blocks.toSorted((a, b) => stageIndex(a.stage) - stageIndex(b.stage) || a.number - b.number);
+const stageIndex = (stage: Stage) => stages.findIndex((item) => item.stage === stage);
 
 function StagePoints({
   processId,
@@ -105,21 +168,33 @@ function StagePoints({
 }) {
   const open = points.filter((point) => point.status === "open");
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-4">
-      <p className="text-xs font-medium">
-        Pontos da Etapa{" "}
-        <span className="text-muted-foreground font-normal">
-          · {open.length === 0 ? "nenhum aberto" : `${open.length} ainda abertos`}
+    <StepSection
+      title={
+        <span>
+          Pontos da Etapa{" "}
+          <span className="text-muted-foreground text-base font-semibold">
+            · {open.length === 0 ? "nenhum aberto" : `${open.length} ainda ${open.length === 1 ? "aberto" : "abertos"}`}
+          </span>
         </span>
-      </p>
-      <ul className="flex flex-col gap-2">
+      }
+    >
+      <ul className="divide-y border-t">
         {points.map((point) => (
           <StagePointItem key={point.key} processId={processId} point={point} onChange={onChange} />
         ))}
       </ul>
-    </div>
+    </StepSection>
   );
 }
+
+const pointIcon: Record<StagePointStatus, { icon: typeof CheckIcon; className: string }> = {
+  open: { icon: CircleIcon, className: "text-input" },
+  covered: { icon: CheckIcon, className: "text-moss" },
+  chosen: { icon: CheckIcon, className: "text-moss" },
+  planned: { icon: CheckIcon, className: "text-moss" },
+  absent: { icon: MinusIcon, className: "text-muted-foreground" },
+  inapplicable: { icon: MinusIcon, className: "text-muted-foreground" },
+};
 
 function StagePointItem({ processId, point, onChange }: { processId: string; point: StagePointState; onChange: () => void }) {
   const [declaring, setDeclaring] = useState(false);
@@ -151,18 +226,24 @@ function StagePointItem({ processId, point, onChange }: { processId: string; poi
     }
   }
 
+  const { icon: Icon, className: iconColor } = pointIcon[point.status];
+
   return (
-    <li className="flex flex-col gap-1.5 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={point.status === "open" ? "outline" : "secondary"}>{stagePointStatusText[point.status]}</Badge>
-        <span title={point.description}>{point.name}</span>
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Icon aria-hidden className={cn("size-5 shrink-0", iconColor)} strokeWidth={2.25} />
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+          <span title={point.description} className="font-semibold">
+            {point.name}
+          </span>
+          <span className="text-muted-foreground text-xs">{stagePointStatusText[point.status]}</span>
+        </span>
         {point.status === "open" && !point.coveredByChoice && !point.coveredByPlan && !declaring && !confirmingAbsence && (
-          <div className="ml-auto flex gap-1">
+          <div className="-my-1 ml-auto flex flex-wrap gap-1">
             {point.absence && (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs"
                 disabled={saving}
                 title="A ausência registrada conta como cobertura do Ponto."
                 onClick={() => setConfirmingAbsence(true)}
@@ -170,7 +251,7 @@ function StagePointItem({ processId, point, onChange }: { processId: string; poi
                 {point.absence}
               </Button>
             )}
-            <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={saving} onClick={() => setDeclaring(true)}>
+            <Button variant="ghost" size="sm" disabled={saving} onClick={() => setDeclaring(true)}>
               Declarar inaplicável
             </Button>
           </div>
@@ -196,16 +277,16 @@ function StagePointItem({ processId, point, onChange }: { processId: string; poi
           </div>
         </div>
       )}
-      {point.status === "absent" && <p className="text-muted-foreground text-xs">{point.absence}</p>}
+      {point.status === "absent" && <p className="text-muted-foreground pl-8 text-xs">{point.absence}</p>}
       {point.coveredByChoice && point.status === "open" && (
-        <p className="text-muted-foreground text-xs">Só a Escolha cobre este Ponto: registre-a, com o motivo de cada descarte, no Balanceamento.</p>
+        <p className="text-muted-foreground pl-8 text-xs">Só a Escolha cobre este Ponto: registre-a, com o motivo de cada descarte, no Balanceamento.</p>
       )}
       {point.coveredByPlan && point.status === "open" && (
-        <p className="text-muted-foreground text-xs">Só o elemento do plano de execução cobre este Ponto: escreva-o no Plano de execução.</p>
+        <p className="text-muted-foreground pl-8 text-xs">Só o elemento do plano de execução cobre este Ponto: escreva-o no Plano de execução.</p>
       )}
       {!declaring && error && <p className="text-destructive text-xs">{error}</p>}
       {point.status === "inapplicable" && (
-        <p className="text-muted-foreground text-xs whitespace-pre-wrap">Justificativa: {point.justification}</p>
+        <p className="text-muted-foreground pl-8 text-xs whitespace-pre-wrap">Justificativa: {point.justification}</p>
       )}
       {declaring && (
         <form onSubmit={submit} className="flex flex-col gap-2">
@@ -239,9 +320,8 @@ function OpenPendencies({ process }: { process: ProcessDetail }) {
   const open = process.pendencies.filter((pendency) => pendency.resolvedAt === null && pendency.reason === "unknown_information");
   if (open.length === 0) return null;
   return (
-    <div className="border-destructive/40 flex flex-col gap-1.5 rounded-lg border p-4 text-sm">
-      <p className="text-xs font-medium">Pendências</p>
-      <ul className="flex flex-col gap-1">
+    <StepSection attention title="Pendências">
+      <ul className="flex flex-col gap-2">
         {open.map((pendency) => {
           // A de informação desconhecida sempre fica numa Pergunta.
           const question = pendency.question!;
@@ -253,8 +333,8 @@ function OpenPendencies({ process }: { process: ProcessDetail }) {
           );
         })}
       </ul>
-      <p className="text-muted-foreground text-xs">Se souber a informação depois, responda a Pergunta e a Pendência se resolve.</p>
-    </div>
+      <p className="text-muted-foreground">Se souber a informação depois, responda a Pergunta e a Pendência se resolve.</p>
+    </StepSection>
   );
 }
 
@@ -289,31 +369,29 @@ function BlockRequestStatus({
 
   if (!blockRequest) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-        <p className="text-muted-foreground text-sm">
+      <Callout tone="ai" className="flex-row flex-wrap items-center justify-between gap-4">
+        <p className="max-w-[56ch]">
           {first
             ? "A IA formula Perguntas sobre o seu caso para cobrir os Pontos desta Etapa."
             : "Ainda há Pontos abertos. A IA formula um Bloco novo para eles, sem repetir o que você já respondeu."}
         </p>
-        <Button variant="outline" size="sm" disabled={sending} onClick={() => send(() => requestBlock(processId))}>
+        <Button disabled={sending} onClick={() => send(() => requestBlock(processId))}>
           {sending ? "Pedindo…" : first ? "Gerar Perguntas" : "Gerar novo Bloco"}
         </Button>
         {error && <p className="text-destructive w-full text-sm">{error}</p>}
-      </div>
+      </Callout>
     );
   }
 
-  if (blockRequest.status === "running") {
-    return <p className="text-muted-foreground rounded-lg border p-4 text-sm">A IA está formulando as Perguntas…</p>;
-  }
+  if (blockRequest.status === "running") return <AiWorking>A IA está formulando as Perguntas…</AiWorking>;
 
   const last = blockRequest.attempts.at(-1)!;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-4">
-      <p className="text-sm">{attemptProblem(last)}</p>
+    <Callout tone="waiting">
+      <p className="font-semibold">{attemptProblem(last)}</p>
       {last.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{last.message}</p>}
       <p className="text-muted-foreground text-xs">Seu progresso continua salvo. Você pode tentar de novo, com a mesma CLI ou outra.</p>
       <NewAttempt last={last} open={(cli) => newBlockAttempt(processId, blockRequest.id, cli)} onChange={onChange} />
-    </div>
+    </Callout>
   );
 }

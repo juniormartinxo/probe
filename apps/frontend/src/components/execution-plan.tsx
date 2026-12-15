@@ -9,12 +9,16 @@ import {
   type PlanAssessment,
   type ProcessDetail,
 } from "@/api";
+import { DistributionBar } from "@/components/distribution-bar";
+import { StepSection } from "@/components/section";
 import { failureText } from "@/components/stage-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { anchors } from "@/process-progress";
 
 const choiceText: Record<AssessmentChoice, string> = {
   yes: "compatível",
@@ -62,26 +66,28 @@ export function ExecutionPlan({ process, onChange }: { process: ProcessDetail; o
   const editable = process.status === "open";
   const chosen = process.chosenOptions.at(-1) ?? null;
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      <div>
-        <p className="text-xs font-medium">Plano de execução</p>
-        <p className="text-muted-foreground text-xs">
+    <StepSection
+      id={anchors.plan}
+      title="Plano de execução"
+      description={
+        <>
           Escreva o primeiro passo concreto, como você vai reconhecer que deu certo e o plano B; os três são obrigatórios para confirmar
           a Etapa E. O Jev avalia se cada um é compatível com a Escolha{chosen ? ` (“${chosen.option.statement}”)` : ""}.
-        </p>
-      </div>
-      <ul className="flex flex-col gap-3">
+        </>
+      }
+    >
+      <ul className={cn("divide-y border-t", process.readyForFinalReview && "border-b")}>
         {process.executionPlan.map((element) => (
           <PlanElement key={element.key} processId={process.id} element={element} editable={editable} onChange={onChange} />
         ))}
       </ul>
       {process.readyForFinalReview && (
-        <p className="rounded-md border border-dashed p-3 text-sm">
-          A Etapa E está confirmada: confira a Revisão final abaixo. Até finalizar, o plano e a Escolha ainda podem ser revistos; uma
+        <p className="max-w-[72ch]">
+          A Etapa E está confirmada: confira a Revisão final. Até finalizar, o plano e a Escolha ainda podem ser revistos; uma
           Escolha nova pede outra Avaliação de cada elemento.
         </p>
       )}
-    </div>
+    </StepSection>
   );
 }
 
@@ -115,34 +121,32 @@ function PlanElement({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium" title={element.description}>
+    <li className="flex flex-col gap-3 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-xl leading-tight font-bold" title={element.description}>
           {element.name}
-        </span>
+        </h4>
         {editable && !writing && (
-          <Button variant="link" size="sm" className="ml-auto h-auto p-0 text-xs" onClick={startWriting}>
+          <Button variant="outline" size="sm" onClick={startWriting}>
             {element.current ? "Reescrever" : "Escrever"}
           </Button>
         )}
       </div>
       {element.current ? (
-        <p className="whitespace-pre-wrap">{element.current.text}</p>
+        <p className="max-w-[72ch] text-base whitespace-pre-wrap">{element.current.text}</p>
       ) : (
-        !writing && <p className="text-muted-foreground text-xs">Ainda não escrito. {element.description}</p>
+        !writing && <p className="text-muted-foreground max-w-[72ch]">Ainda não escrito. {element.description}</p>
       )}
       {writing && (
         <form onSubmit={submit} className="flex flex-col gap-2">
-          <Label htmlFor={`plan-${element.key}`} className="text-xs font-normal">
-            {element.description}
-          </Label>
+          <Label htmlFor={`plan-${element.key}`}>{element.description}</Label>
           <Textarea id={`plan-${element.key}`} rows={3} value={text} disabled={saving} onChange={(event) => setText(event.target.value)} />
           {error && <p className="text-destructive text-xs">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setWriting(false)}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setWriting(false)}>
               Cancelar
             </Button>
-            <Button type="submit" size="sm" disabled={saving || text.trim() === ""}>
+            <Button type="submit" disabled={saving || text.trim() === ""}>
               {saving ? "Gravando e avaliando…" : "Gravar"}
             </Button>
           </div>
@@ -190,16 +194,12 @@ function Compatibility({
     );
 
   return (
-    <div className="flex flex-col gap-2 text-xs">
-      {status === "compatible" && (
-        <p>
-          <Badge variant="secondary">Compatível com a Escolha</Badge>
-        </p>
-      )}
+    <div className="flex flex-col gap-3">
+      {status === "compatible" && <Badge variant="success">Compatível com a Escolha</Badge>}
       {status === "kept" && (
-        <p className="flex flex-col gap-0.5">
+        <p className="flex flex-col gap-1">
           <span>
-            <Badge variant="secondary">Mantido por você</Badge>
+            <Badge>Mantido por você</Badge>
             {assessment?.status === "failed" && <span className="text-muted-foreground"> · sem Avaliação do Jev</span>}
           </span>
           {decision?.justification && <span className="text-muted-foreground whitespace-pre-wrap">Justificativa: {decision.justification}</span>}
@@ -210,8 +210,8 @@ function Compatibility({
       {status === "outdated" && <p className="text-muted-foreground">A Escolha mudou depois da Avaliação deste elemento: peça uma nova.</p>}
       {status === "assessment_failed" && assessment && (
         <div className="flex flex-col gap-1">
-          <p>{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
-          {assessment.message && <p className="text-muted-foreground whitespace-pre-wrap">{assessment.message}</p>}
+          <p className="font-semibold">{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
+          {assessment.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{assessment.message}</p>}
           <p className="text-muted-foreground">Você pode tentar de novo ou manter o elemento sem Avaliação; isso fica registrado.</p>
         </div>
       )}
@@ -229,13 +229,13 @@ function Compatibility({
       )}
       {editable && status === "awaiting_decision" && assessment && (
         <form
-          className="flex flex-col gap-1.5"
+          className="border-amber/50 bg-amber-soft/60 flex flex-col gap-3 rounded-lg border p-4 sm:p-5"
           onSubmit={(event) => {
             event.preventDefault();
             void keep(assessment.id, true);
           }}
         >
-          <Label htmlFor={`plan-justification-${element.key}`} className="text-xs font-normal">
+          <Label htmlFor={`plan-justification-${element.key}`}>
             O Jev não confirma que este elemento é compatível com a Escolha. Reescreva-o ou mantenha-o, dizendo por quê (obrigatório).
           </Label>
           <Textarea
@@ -246,7 +246,7 @@ function Compatibility({
             onChange={(event) => setJustification(event.target.value)}
           />
           <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={saving || justification.trim() === ""}>
+            <Button type="submit" disabled={saving || justification.trim() === ""}>
               {saving ? "Registrando…" : "Manter o elemento"}
             </Button>
           </div>
@@ -259,12 +259,16 @@ function Compatibility({
 
 // O julgamento como veio, sem limiar escondido: a confiança aparece, alta ou baixa.
 function Verdict({ assessment }: { assessment: PlanAssessment }) {
-  const { yes, no, insufficient } = assessment.probabilities!;
   return (
-    <p className="text-muted-foreground">
-      Jev: <span className="text-foreground font-medium">{choiceText[assessment.choice!]}</span> · confiança {percent(assessment.confidence!)} ·
-      sim {percent(yes)} · não {percent(no)} · insuficiente {percent(insufficient)} · modelo {assessment.jevModel} ·{" "}
-      {formatDate(assessment.createdAt)}
-    </p>
+    <div className="flex max-w-xl flex-col gap-2">
+      <p>
+        Jev: <span className="font-semibold">{choiceText[assessment.choice!]}</span> · confiança {percent(assessment.confidence!)}
+        <span className="text-muted-foreground text-xs">
+          {" "}
+          · modelo {assessment.jevModel} · {formatDate(assessment.createdAt)}
+        </span>
+      </p>
+      <DistributionBar probabilities={assessment.probabilities!} yesIs="good" />
+    </div>
   );
 }

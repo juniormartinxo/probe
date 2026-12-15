@@ -9,13 +9,11 @@ import { SettingsPage } from "./pages/settings-page";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <main className="mx-auto flex min-h-svh max-w-3xl flex-col gap-6 px-4 py-8">
-        <Routes>
-          <Route path="/" element={<ProcessesPage />} />
-          <Route path="/processes/:id" element={<ProcessPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Routes>
-      </main>
+      <Routes>
+        <Route path="/" element={<ProcessesPage />} />
+        <Route path="/processes/:id" element={<ProcessPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Routes>
     </BrowserRouter>
   </StrictMode>,
 );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   ApiError,
@@ -13,20 +14,23 @@ import {
   type ReportFormat,
   type Stage,
 } from "@/api";
+import { SettingsLink, TopBar } from "@/components/app-shell";
+import { DecisionBoard } from "@/components/decision-board";
 import { FinalReviewSection } from "@/components/final-review";
 import { ProblemStatementSection } from "@/components/problem-statement-section";
 import { describeAnswer } from "@/components/questionnaire";
 import { DecisionSummaryContent, ReportView } from "@/components/report-view";
-import { StageSection } from "@/components/stage-section";
+import { StepSection } from "@/components/section";
+import { StageColumns } from "@/components/stage-columns";
+import { StageAttention, StageSection } from "@/components/stage-section";
 import { UnderstandingPanel } from "@/components/understanding-panel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
-import { derivationText, stages, statusName } from "@/stages";
+import { derivationText, statusName } from "@/stages";
 
 const POLL_INTERVAL_MS = 1_500;
 
@@ -73,48 +77,67 @@ export function ProcessPage() {
     return () => clearInterval(timer);
   }, [running, load]);
 
+  const process = state.kind === "loaded" ? state.process : null;
   return (
     <>
-      <Link to="/" className="text-muted-foreground hover:text-foreground text-sm">
-        ← Processos
-      </Link>
-      {state.kind === "loading" && <p className="text-muted-foreground text-sm">Carregando…</p>}
-      {state.kind === "not-found" && <p className="text-sm">Processo não encontrado.</p>}
-      {state.kind === "error" && <p className="text-destructive text-sm">Não foi possível carregar o Processo.</p>}
-      {state.kind === "loaded" && <ProcessView process={state.process} onChange={load} />}
-    </>
-  );
-}
-
-function ProcessView({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
-  return (
-    <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Processo</h1>
-          <p className="text-muted-foreground text-xs">
-            Criado em {formatDate(process.createdAt)} · {statusName(process.status)}
-            {process.finalizedAt && ` em ${formatDate(process.finalizedAt)}`}
+      <TopBar here={process ? (process.problemStatement?.statement ?? process.originalDescription) : "Processo"}>
+        {process?.status === "open" && <UnderstandingPanel processId={process.id} />}
+        <SettingsLink />
+      </TopBar>
+      <main>
+        {state.kind === "loading" && <LoadingColumns />}
+        {state.kind === "not-found" && <p className="px-4 py-10 text-lg sm:px-6">Processo não encontrado.</p>}
+        {state.kind === "error" && (
+          <p role="alert" className="text-destructive px-4 py-10 text-lg sm:px-6">
+            Não foi possível carregar o Processo.
           </p>
-          {process.derivation && (
-            <p className="text-muted-foreground text-xs">
-              {derivationText[process.derivation.kind]} do{" "}
-              <Link to={`/processes/${process.derivation.originProcessId}`} className="underline">
-                Processo finalizado em {formatDate(process.derivation.originFinalizedAt)}
-              </Link>
-              , que continua como foi finalizado.
-            </p>
-          )}
-        </div>
-        <StageIndicator current={process.currentStage} />
-      </header>
-
-      {process.status === "finalized" ? <FinalizedReport process={process} /> : <OpenProcess process={process} onChange={onChange} />}
+        )}
+        {process &&
+          (process.status === "finalized" ? <FinalizedReport process={process} /> : <OpenProcess process={process} onChange={load} />)}
+      </main>
     </>
   );
 }
 
-// O relatório congelado pela Finalização: o Processo finalizado é somente leitura.
+function LoadingColumns() {
+  return (
+    <div className="flex gap-3 p-4 sm:p-6">
+      <p role="status" className="sr-only">
+        Carregando…
+      </p>
+      <Skeleton className="hidden h-[70svh] w-40 lg:block" />
+      <Skeleton className="h-[70svh] flex-1" />
+      <Skeleton className="hidden h-[70svh] w-40 lg:block" />
+    </div>
+  );
+}
+
+function CreatedAt({ process }: { process: ProcessDetail }) {
+  return (
+    <p className="text-muted-foreground text-xs">
+      Criado em {formatDate(process.createdAt)} · {statusName(process.status)}
+      {process.finalizedAt && ` em ${formatDate(process.finalizedAt)}`}
+    </p>
+  );
+}
+
+// Num Processo derivado, de qual Processo finalizado ele veio.
+function DerivedFrom({ process }: { process: ProcessDetail }) {
+  const { derivation } = process;
+  if (!derivation) return null;
+  return (
+    <p className="text-muted-foreground text-xs">
+      <span className="text-foreground font-semibold">{derivationText[derivation.kind]}</span> do{" "}
+      <Link to={`/processes/${derivation.originProcessId}`} className="text-primary underline">
+        Processo finalizado em {formatDate(derivation.originFinalizedAt)}
+      </Link>
+      , que continua como foi finalizado.
+    </p>
+  );
+}
+
+// O relatório congelado pela Finalização: a Decisão de relance nas cinco colunas e, abaixo, o relatório
+// inteiro. O Processo finalizado é somente leitura.
 function FinalizedReport({ process }: { process: ProcessDetail }) {
   const processId = process.id;
   const [finalization, setFinalization] = useState<Finalization | "error">();
@@ -128,25 +151,43 @@ function FinalizedReport({ process }: { process: ProcessDetail }) {
       current = false;
     };
   }, [processId]);
+  if (finalization === undefined) return <LoadingColumns />;
+  if (finalization === "error") {
+    return (
+      <p role="alert" className="text-destructive px-4 py-10 text-lg sm:px-6">
+        Não foi possível carregar o relatório.
+      </p>
+    );
+  }
   return (
-    <Card className="gap-3">
-      <CardHeader>
-        <CardTitle className="text-sm">Relatório da Decisão</CardTitle>
-        {finalization && finalization !== "error" && (
-          <>
-            <p className="text-muted-foreground text-xs">Finalizado em {formatDate(finalization.finalizedAt)}. Somente leitura.</p>
-            <ReportExports processId={processId} />
+    <>
+      <DecisionBoard report={finalization.report} />
+      <div className="bg-card">
+        <div className="mx-auto flex max-w-[76rem] flex-col gap-12 px-4 py-10 sm:px-8 lg:py-14">
+          <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+            <div className="flex flex-col gap-1.5">
+              <h1 className="text-4xl leading-none font-extrabold">Relatório da Decisão</h1>
+              <p className="text-muted-foreground text-sm">Finalizado em {formatDate(finalization.finalizedAt)}. Somente leitura.</p>
+              <DerivedFrom process={process} />
+            </div>
+            <div className="flex flex-wrap items-start gap-2">
+              <ReportExports processId={processId} />
+              <Button asChild variant="ghost">
+                <a href="#derivar">
+                  Reconsiderar ou desdobrar
+                  <ArrowDownIcon aria-hidden />
+                </a>
+              </Button>
+            </div>
+          </header>
+          <ReportView report={finalization.report} index />
+          <div id="derivar" className="grid scroll-mt-24 gap-x-12 gap-y-9 border-t pt-10 md:grid-cols-2">
             <Reconsider processId={processId} />
             <SpinOff process={process} />
-          </>
-        )}
-      </CardHeader>
-      <CardContent>
-        {finalization === undefined && <p className="text-muted-foreground text-sm">Carregando…</p>}
-        {finalization === "error" && <p className="text-destructive text-sm">Não foi possível carregar o relatório.</p>}
-        {finalization && finalization !== "error" && <ReportView report={finalization.report} />}
-      </CardContent>
-    </Card>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -172,15 +213,20 @@ function ReportExports({ processId }: { processId: string }) {
     );
   };
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex gap-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
         {reportFormats.map(({ format, label }) => (
-          <Button key={format} variant="outline" size="sm" disabled={exporting !== undefined} onClick={() => exportReport(format)}>
+          <Button key={format} variant="outline" disabled={exporting !== undefined} onClick={() => exportReport(format)}>
+            <DownloadIcon aria-hidden />
             {exporting === format ? "Gerando…" : label}
           </Button>
         ))}
       </div>
-      {failed && <p className="text-destructive text-xs">Não foi possível gerar o arquivo. Tente de novo.</p>}
+      {failed && (
+        <p role="alert" className="text-destructive text-sm">
+          Não foi possível gerar o arquivo. Tente de novo.
+        </p>
+      )}
     </div>
   );
 }
@@ -203,15 +249,19 @@ function Reconsider({ processId }: { processId: string }) {
     );
   };
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-muted-foreground text-xs">
+    <div className="flex flex-col gap-4 text-sm">
+      <p className="max-w-[60ch]">
         Para revisar esta Decisão, abra uma Reconsideração: um Processo novo que herda as respostas, as Confirmações, a Escolha e o plano.
         Cada mudança passa pela Avaliação de impacto; este Processo fica como está.
       </p>
-      <Button variant="outline" size="sm" className="self-start" disabled={creating} onClick={reconsider}>
+      <Button variant="outline" className="mt-auto self-start" disabled={creating} onClick={reconsider}>
         {creating ? "Abrindo…" : "Reconsiderar a Decisão"}
       </Button>
-      {failed && <p className="text-destructive text-xs">Não foi possível abrir a Reconsideração. Tente de novo.</p>}
+      {failed && (
+        <p role="alert" className="text-destructive">
+          Não foi possível abrir a Reconsideração. Tente de novo.
+        </p>
+      )}
     </div>
   );
 }
@@ -267,12 +317,12 @@ function SpinOff({ process }: { process: ProcessDetail }) {
 
   if (!open) {
     return (
-      <div className="flex flex-col gap-1">
-        <p className="text-muted-foreground text-xs">
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="max-w-[60ch]">
           Para estabelecer um problema novo a partir desta Decisão, abra um Desdobramento: você escolhe quais respostas herdar, e elas só valem lá
           depois de reconfirmadas. Este Processo fica como está.
         </p>
-        <Button variant="outline" size="sm" className="self-start" onClick={() => setOpen(true)}>
+        <Button variant="outline" className="mt-auto self-start" onClick={() => setOpen(true)}>
           Desdobrar em um problema novo
         </Button>
       </div>
@@ -280,23 +330,23 @@ function SpinOff({ process }: { process: ProcessDetail }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="flex flex-col gap-1.5">
+    <form onSubmit={submit} className="bg-background col-span-full flex flex-col gap-6 rounded-lg p-5 text-sm sm:p-7">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="spinoff-description">Descreva o problema novo com suas palavras</Label>
         <Textarea id="spinoff-description" value={description} rows={4} disabled={creating} onChange={(event) => setDescription(event.target.value)} />
       </div>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="text-xs font-medium">Respostas a herdar</legend>
-        <p className="text-muted-foreground text-xs">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="font-display mb-2 text-xl leading-tight font-bold">Respostas a herdar</legend>
+        <p className="text-muted-foreground max-w-[72ch]">
           Chegam como Respostas herdadas, provisórias até você confirmar a síntese do Bloco delas. A Decisão deste Processo vai junto só
           como contexto, nunca como resposta.
         </p>
-        {answers.length === 0 && <p className="text-muted-foreground text-xs">Este Processo não tem respostas confirmadas.</p>}
-        <ul className="flex flex-col gap-2">
+        {answers.length === 0 && <p className="text-muted-foreground">Este Processo não tem respostas confirmadas.</p>}
+        <ul className="divide-y border-y">
           {answers.map(({ block, question, index, version }) => {
             const id = `inherit-${version.id}`;
             return (
-              <li key={version.id} className="flex items-start gap-2">
+              <li key={version.id} className="flex items-start gap-3 py-3">
                 <Checkbox
                   id={id}
                   checked={selected.has(version.id)}
@@ -304,22 +354,26 @@ function SpinOff({ process }: { process: ProcessDetail }) {
                   onCheckedChange={(checked) => toggle(version.id, checked === true)}
                 />
                 <Label htmlFor={id} className="flex flex-col items-start gap-0.5 font-normal">
-                  <span className="text-sm">
+                  <span className="text-muted-foreground">
                     Etapa {block.stage} · {block.number}.{index + 1} {question.wording}
                   </span>
-                  <span className="text-muted-foreground text-xs whitespace-pre-wrap">{describeAnswer(question, version)}</span>
+                  <span className="font-semibold whitespace-pre-wrap">{describeAnswer(question, version)}</span>
                 </Label>
               </li>
             );
           })}
         </ul>
       </fieldset>
-      {failed && <p className="text-destructive text-xs">Não foi possível abrir o Desdobramento. Seu texto e a seleção continuam aqui; tente de novo.</p>}
+      {failed && (
+        <p role="alert" className="text-destructive">
+          Não foi possível abrir o Desdobramento. Seu texto e a seleção continuam aqui; tente de novo.
+        </p>
+      )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={creating} onClick={cancel}>
+        <Button type="button" variant="ghost" disabled={creating} onClick={cancel}>
           Cancelar
         </Button>
-        <Button type="submit" size="sm" disabled={creating || description.trim() === ""}>
+        <Button type="submit" disabled={creating || description.trim() === ""}>
           {creating ? "Abrindo…" : "Abrir Desdobramento"}
         </Button>
       </div>
@@ -336,65 +390,59 @@ function OriginDecision({ process }: { process: ProcessDetail }) {
     .filter((block) => block.inherited && !block.synthesis)
     .reduce((count, block) => count + block.questions.length, 0);
   return (
-    <Card className="gap-3">
-      <CardHeader>
-        <CardTitle className="text-sm">Decisão da origem</CardTitle>
-        <p className="text-muted-foreground text-xs">Só como contexto: não é resposta, Escolha nem plano deste Processo.</p>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2 text-sm">
+    <StepSection title="Decisão da origem" description="Só como contexto: não é resposta, Escolha nem plano deste Processo.">
+      <div className="flex max-w-[76ch] flex-col gap-3">
         <DecisionSummaryContent summary={derivation.originDecision} />
-        {awaiting > 0 && (
-          <p className="text-muted-foreground text-xs">
-            {awaiting === 1 ? "1 Resposta herdada aguarda" : `${awaiting} Respostas herdadas aguardam`} reconfirmação: valem depois da
-            Confirmação da síntese do Bloco delas, na Etapa de cada uma.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      {awaiting > 0 && (
+        <p className="text-muted-foreground max-w-[72ch]">
+          {awaiting === 1 ? "1 Resposta herdada aguarda" : `${awaiting} Respostas herdadas aguardam`} reconfirmação: valem depois da
+          Confirmação da síntese do Bloco delas, na Etapa de cada uma.
+        </p>
+      )}
+    </StepSection>
+  );
+}
+
+function OriginalDescription({ process }: { process: ProcessDetail }) {
+  return (
+    <details className="border-t pt-6 text-sm">
+      <summary className="font-semibold">Descrição original</summary>
+      <div className="flex flex-col gap-3 pt-4 pl-5">
+        <p className="max-w-[72ch] whitespace-pre-wrap">{process.originalDescription}</p>
+        <CreatedAt process={process} />
+      </div>
+    </details>
   );
 }
 
 function OpenProcess({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
+  const confirmed = process.problemStatement !== null;
+
+  const renderPanel = (stage: Stage) => {
+    const current = stage === process.currentStage;
+    const work = confirmed && <StageSection key="work" process={process} stage={stage} onChange={onChange} />;
+    const statement = stage === "P" && <ProblemStatementSection key="statement" process={process} onChange={onChange} />;
+    return [
+      confirmed && current && <StageAttention key="attention" process={process} onChange={onChange} />,
+      // A Revisão final é o que falta: vem antes do que ela resume.
+      stage === "E" && process.readyForFinalReview && <FinalReviewSection key="final-review" process={process} onChange={onChange} />,
+      // Na Etapa P atual, o enunciado já confirmado é consulta: o trabalho da Etapa vem antes.
+      ...(confirmed && current ? [work, statement] : [statement, work]),
+      stage === "P" && <OriginalDescription key="description" process={process} />,
+      stage === "P" && <OriginDecision key="origin" process={process} />,
+    ];
+  };
+
   return (
     <>
-      <OriginDecision process={process} />
-
-      <UnderstandingPanel processId={process.id} />
-
-      <Card className="gap-3">
-        <CardHeader>
-          <CardTitle className="text-sm">Descrição original</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm whitespace-pre-wrap">{process.originalDescription}</p>
-        </CardContent>
-      </Card>
-
-      <ProblemStatementSection process={process} onChange={onChange} />
-
-      {process.problemStatement && <StageSection process={process} onChange={onChange} />}
-
-      {process.readyForFinalReview && <FinalReviewSection process={process} onChange={onChange} />}
+      <h1 className="sr-only">Processo</h1>
+      {process.derivation && (
+        <div className="border-b px-4 py-2.5 sm:px-6">
+          <DerivedFrom process={process} />
+        </div>
+      )}
+      <StageColumns process={process} renderPanel={renderPanel} />
     </>
-  );
-}
-
-function StageIndicator({ current }: { current: Stage }) {
-  return (
-    <ol className="flex gap-1" aria-label="Etapas do PROBE">
-      {stages.map(({ stage, name }) => (
-        <li
-          key={stage}
-          title={name}
-          aria-current={stage === current ? "step" : undefined}
-          className={cn(
-            "flex size-7 items-center justify-center rounded-md border text-xs font-medium",
-            stage === current ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground",
-          )}
-        >
-          {stage}
-        </li>
-      ))}
-    </ol>
   );
 }

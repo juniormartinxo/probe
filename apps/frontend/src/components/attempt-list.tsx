@@ -7,7 +7,7 @@ export function AttemptList({ attempts }: { attempts: Attempt[] }) {
   return (
     <details className="text-muted-foreground text-xs">
       <summary className="cursor-pointer">Tentativas da Solicitação à IA ({attempts.length})</summary>
-      <ol className="mt-2 flex flex-col gap-1">
+      <ol className="mt-2 flex flex-col gap-1 pl-5 tabular-nums">
         {attempts.map((attempt) => (
           <li key={attempt.id}>
             Tentativa {attempt.number} · {cliName(attempt.cli)} · {attempt.model} · {cloakProfileSummary(attempt.cloakProfile)} ·{" "}

@@ -1,0 +1,58 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- Principal: o autor do projeto, que conduz decisões próprias, técnicas e de produto, em sessões longas no desktop.
+- Secundário, confirmado: quem avalia o projeto (repositório público e site de apresentação). Abre o app ou um Processo finalizado pela primeira vez e precisa entender, sem explicação, o que é e o que já foi decidido.
+
+## Product Purpose
+
+O PROBE conduz uma decisão pelas cinco etapas do framework (Problema, Restrições, Opções, Balanceamento, Execução), da descrição livre de um problema a um relatório congelado. Dá certo quando a decisão sai com o problema, as Restrições, as alternativas descartadas com o motivo e o plano registrados.
+
+## Positioning
+
+O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev julga com probabilidades e confiança, e só o usuário confirma. Nenhuma sugestão vira fato sozinha.
+
+## Operating Context
+
+- Roda localmente: React + Vite no navegador, backend e PostgreSQL no Docker, executor no host que chama as CLIs de IA pelo Cloak.
+- Chamadas à IA levam de segundos a minutos; a tela é recarregada enquanto uma tentativa está em andamento.
+- O resultado sai em Markdown e PDF.
+
+## Capabilities and Constraints
+
+- Três vozes sempre distinguíveis: a IA (sugestão), o Jev (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
+- Estados que precisam ser achados rápido: Etapa atual, Pontos abertos, Pendências (informação desconhecida, reavaliação, conflito), Opção inviável e o que bloqueia a Confirmação.
+- Confiança abaixo de 0,7 nunca decide sozinha.
+- Um Processo finalizado é somente leitura; dá para exportar, reconsiderar ou desdobrar.
+- O vocabulário é o do GLOSSARY.md da raiz (Processo, Etapa, Ponto, Bloco, Síntese, Pendência, Escolha…), em português e com as iniciais maiúsculas. Não inventar sinônimos.
+- Fluxos, regras, textos e contratos da API não mudam num trabalho visual.
+- A base de componentes é o shadcn/ui (Radix + Tailwind 4), preferência declarada do autor.
+
+## Brand Commitments
+
+- Nome: PROBE, escrito "PROBE." com o ponto em cobalto no site de apresentação.
+- O site (https://probe.juniormartins.dev, código em `~/apps/jm/probe-site`) é a referência de identidade confirmada: fundo de papel com grade milimetrada discreta, tinta quase preta, azul-cobalto, blocos P·R·O·B·E que mostram o andamento, sugestão da IA sempre tracejada e sinal vermelho para conflito.
+- As fontes do site não são compromisso: o autor pediu fontes menos batidas no app, para não ter cara de app feito por IA.
+
+## Evidence on Hand
+
+- Um Processo real finalizado (organização do atendimento ao cliente): `docs/exemplo/relatorio.md` e `.pdf`, e telas em `docs/assets/`.
+- Não há clientes, depoimentos nem métricas de uso: não inventar.
+
+## Product Principles
+
+1. O próximo passo e o que o bloqueia aparecem antes do histórico.
+2. Dá para ver sempre quem disse o quê: IA, Jev ou usuário.
+3. Incerteza é mostrada, não escondida.
+4. O registro é o produto: o relatório merece o mesmo cuidado que o fluxo.
+
+## Accessibility & Inclusion
+
+Sem exigência formal. Manter a semântica e a navegação por teclado do Radix, contraste AA e nunca usar só a cor para indicar estado.
