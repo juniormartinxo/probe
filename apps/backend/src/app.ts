@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Db } from "./db/database.ts";
+import { refuseForeignRequests } from "./local-requests.ts";
 import { AiRequestRunner } from "./modules/ai/ai-requests.ts";
 import type { Assistant } from "./modules/ai/assistant.ts";
 import type { Assessor, AssessorId } from "./modules/assessments/assessor.ts";
@@ -72,6 +73,9 @@ export function buildApp({ db, assistant, assessors, defaultAiModel }: AppDepend
   // Ao subir, o que ficou em andamento de uma execução anterior não tem mais quem o receba.
   app.addHook("onReady", () => runner.interruptAbandoned());
   app.addHook("onClose", () => runner.shutdown());
+
+  // Antes de qualquer rota: só o próprio computador chama a API.
+  app.addHook("onRequest", refuseForeignRequests);
 
   app.register(
     async (api) => {
