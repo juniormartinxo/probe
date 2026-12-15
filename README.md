@@ -140,7 +140,7 @@ São 595 testes: 529 no backend, que rodam contra um PostgreSQL de verdade (banc
 
 ## Como foi construído
 
-O projeto saiu de um desenho de produto revisado em sessões de perguntas até virar spec, que foi quebrada em issues verticais (cada uma entrega uma fatia testável de ponta a ponta). Cada issue virou um PR com revisão e correções em commits próprios: são 28 PRs, da criação do Processo à Reconsideração e ao Desdobramento.
+O projeto saiu de um desenho de produto revisado em sessões de perguntas até virar spec, que foi quebrada em issues verticais (cada uma entrega uma fatia testável de ponta a ponta). Cada issue virou um PR com revisão e correções em commits próprios: são 19 PRs de funcionalidade, da criação do Processo à Reconsideração e ao Desdobramento.
 
 O trabalho foi feito com agentes de IA (Claude Code e Codex) num fluxo com papéis definidos: interrogar o plano, escrever a spec, quebrar em tickets, implementar em passos pequenos com testes e revisar contra a spec e as regras do repositório. As skills usadas estão em `.agents/skills/`. O glossário e os ADRs são a memória do projeto: cada termo tem um nome único no código, e cada decisão difícil de reverter tem o seu registro, com as alternativas consideradas.
 
