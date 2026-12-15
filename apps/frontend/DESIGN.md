@@ -147,6 +147,13 @@ components:
     rounded: "{rounded.md}"
     padding: "4px 12px"
     height: "40px"
+  select:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    typography: "{typography.text-sm}"
+    rounded: "{rounded.md}"
+    padding: "0 36px 0 12px"
+    height: "40px"
   callout-ai:
     backgroundColor: "{colors.cobalt-soft}"
     textColor: "{colors.ink}"
@@ -273,6 +280,8 @@ O texto corrido para em 72ch; as seções do relatório, em 76ch. Números que m
 
 **Processo finalizado.** As cinco colunas viram um quadro fixo, na proporção `1fr 1fr 1fr 1.2fr 1.2fr`. Abaixo vem o relatório, em até 76rem, com índice lateral de 15rem a partir de 1024px. Em telas menores, as colunas empilham.
 
+**Configuração.** Uma coluna de até 48rem sobre a grade de papel, com um cartão por assunto: "CLI e modelo" e "Conexão". No primeiro, cada CLI é uma linha entre divisórias, com o rádio à esquerda (11rem) e o modelo à direita. Abaixo de 640px, o modelo desce para baixo do nome.
+
 **Ritmo.** Base de 4px. Itens próximos usam 4px a 12px; blocos e cartões, 16px a 24px por dentro; partes da coluna ficam a 36px uma da outra. As margens laterais da coluna são de 16px no celular e 32px a partir de 640px.
 
 ### Named Rules
@@ -309,7 +318,7 @@ Firmes e planos. No máximo um botão principal por grupo de ações.
 - **Outline:** folha com borda de campo; no hover a borda vira tinta.
 - **Ghost:** sem fundo; hover em tinta a 7%. Para cancelar, descartar e navegar.
 - **Paper:** folha com texto em cobalto profundo. Só sobre o cabeçalho em tinta ou cobalto; no de tinta, o texto é tinta.
-- **States:** foco com anel de 3px em cobalto a 50% (branco a 60% no `paper`); pressionado encolhe a 98%; desabilitado fica a 45% de opacidade. Enquanto salva, o rótulo muda ("Salvando…").
+- **States:** foco com anel de 3px em cobalto a 50% (branco a 60% no `paper`); pressionado encolhe a 98%; desabilitado fica a 45% de opacidade. Enquanto salva ou sincroniza, o rótulo muda ("Salvando…", "Sincronizando…"); o ícone de sincronizar gira, menos com movimento reduzido.
 
 **Regra dos Botões de Mesmo Peso.** Quando o Jev não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em "Viola a Restrição" e "Cumpre a Restrição", e em "Abrir Pendência de conflito" e "Não é conflito". O app não sugere lado por meio do botão.
 
@@ -323,6 +332,7 @@ Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço inter
 ### Cards / Containers
 - **Parte da coluna (`StepSection`):** sem cartão. Uma linha no topo separa da anterior. Com `attention`, vira um bloco em sinal claro com borda e ícone de alerta.
 - **Aviso (`Callout`):** 8px de raio, 16px a 20px por dentro. Tons: `ai`, `neutral`, `waiting` (âmbar) e `danger` (sinal).
+- **Cartão (`Card`):** folha com borda, 8px de raio e 24px por dentro, com a ação no rodapé, à direita. Só na Configuração.
 - **Processo na lista:** folha com borda e 20px por dentro; no hover a borda vira tinta.
 - **Carregamento:** `Skeleton` no formato do que vem, com um texto de estado para leitor de tela.
 
@@ -330,6 +340,8 @@ Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço inter
 - **Style:** fundo branco, borda de campo, 7px de raio, 40px de altura, texto de 17px. A área de texto cresce com o conteúdo.
 - **Focus:** borda em cobalto e anel de 3px em cobalto a 50%.
 - **Error / Disabled:** borda em vermelho; desabilitado a 50% de opacidade. O texto do usuário fica no campo quando o salvamento falha.
+- **Select (`NativeSelect`):** o select do navegador com o estilo dos campos, texto de 16px e a seta do Lucide. Tem a largura do conteúdo ao lado de um botão e a largura toda num formulário. Texto que não cabe termina em reticências.
+- **Modelo da CLI:** cada opção traz o nome e o identificador ("Sonnet 5.5 · sonnet"). Abaixo do campo, em 14px, a quantidade de modelos e a data da última sincronização. Um modelo salvo que a CLI não listou continua selecionado, marcado "(fora da lista)", com o aviso em vermelho.
 - **Alternativas:** rádio e caixa de seleção ficam dentro de uma linha clicável branca. Marcada, ela ganha borda sólida em cobalto e fundo cobalto claro.
 
 ### Navigation
