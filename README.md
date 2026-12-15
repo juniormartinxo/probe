@@ -93,21 +93,19 @@ A IA que escreve não é a que julga. As Avaliações ficam com um modelo de dec
 
 <table>
   <tr>
-    <td align="center" width="33%"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/typesafe-escuro.svg"><img src="docs/assets/logos/typesafe-claro.svg" alt="TypeSafe AI" height="44"></picture><br><br><b><a href="https://docs.typesafe.ai/introduction">Jev</a></b><br>TypeSafe AI</td>
-    <td align="center" width="33%"><br><img src="docs/assets/logos/cloudflare.svg" alt="Cloudflare" height="44"><br><br><b><a href="https://developers.cloudflare.com/workers-ai/models/clef">Clef</a></b><br>Cloudflare Workers AI</td>
-    <td align="center" width="33%"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/openai-escuro.svg"><img src="docs/assets/logos/openai-claro.svg" alt="OpenAI" height="44"></picture><br><br><b><a href="https://developers.openai.com/api/docs/guides/decisions">Decisions</a></b><br>OpenAI</td>
+    <td align="center" valign="top" width="280"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/typesafe-escuro.svg"><img src="docs/assets/logos/typesafe-claro.svg" alt="TypeSafe AI" height="44"></picture><br><br><b><a href="https://docs.typesafe.ai/introduction">Jev</a></b><br>TypeSafe</td>
+    <td align="center" valign="top" width="280"><br><img src="docs/assets/logos/cloudflare.svg" alt="Cloudflare" height="44"><br><br><b><a href="https://developers.cloudflare.com/workers-ai/models/clef">Clef</a></b><br>Cloudflare</td>
+    <td align="center" valign="top" width="280"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/openai-escuro.svg"><img src="docs/assets/logos/openai-claro.svg" alt="OpenAI" height="44"></picture><br><br><b><a href="https://developers.openai.com/api/docs/guides/decisions">Decisions</a></b><br>OpenAI</td>
   </tr>
 </table>
 
 Os três recebem as mesmas perguntas e seguem o mesmo limite. Nos julgamentos de impacto, conflito, viabilidade e compatibilidade do plano:
 
-```mermaid
-flowchart LR
-    P["Pergunta e contexto"] --> A["Avaliador ativo"]
-    A -- "sim ou não, com<br/>confiança de 0,7 ou mais" --> S["O julgamento vale"]
-    A -- "confiança menor ou<br/>informação insuficiente" --> U["Você vê as probabilidades<br/>e decide"]
-    A -- "falha" --> F["Você tenta de novo, ativa<br/>outro ou decide sem ele"]
-```
+| O avaliador responde | O que acontece |
+| --- | --- |
+| "Sim" ou "não", com confiança de pelo menos 0,7 | O julgamento vale sozinho. |
+| Confiança menor, ou "informação insuficiente" | Você vê as probabilidades e decide. |
+| Falha na chamada | Você tenta de novo, ativa outro avaliador ou decide sem ele. |
 
 **Qual é o melhor?** A [One Model Arena](https://arena.juniormartins.dev/), outro projeto do mesmo autor, compara Jev, Clef e Decisions em português, com gabarito, e mostra acertos, custo e tempo. O [relatório com as conclusões](https://arena.juniormartins.dev/relatorio/) traz recomendações por situação. Os testes de lá não usam as perguntas do PROBE: servem para comparar os modelos, não para prever o resultado aqui.
 
