@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { comparisonDimensions, type AnswerType, type ComparisonCells } from "../ai/assistant.ts";
 import { comparisonNames } from "../ai/prompt-parts.ts";
+import type { AssessorId } from "../assessments/assessor.ts";
+import type { StageAssessment } from "../assessments/stage-assessments.ts";
 import { describeAnswer } from "../process/answers.ts";
 import type { Block } from "../process/blocks.ts";
 import type { ChosenOption } from "../process/chosen-options.ts";
@@ -61,7 +63,7 @@ export interface Report {
     name: string;
     text: string;
     compatibility: PlanCompatibilityStatus;
-    // A justificativa de quem manteve o elemento contra o Jev, se houver.
+    // A justificativa de quem manteve o elemento contra o avaliador, se houver.
     justification: string | null;
   }[];
   history: HistoryEntry[];
@@ -113,13 +115,16 @@ export interface ReportQuestion {
 }
 
 // O que o Processo assumiu ou esclareceu em vez de responder: Pontos inaplicáveis, ausências
-// registradas, esclarecimentos de conflito, Confirmações contra o Jev ou sem ele e elementos do plano
+// registradas, esclarecimentos de conflito, Confirmações contra o avaliador ou sem ele e elementos do plano
 // mantidos contra ele.
 export interface Assumption {
   kind: "inapplicable" | "absence" | "clarification" | "confirmed_against_assessment" | "confirmed_without_assessment" | "plan_element_kept";
   stage: Stage;
   subject: string;
   text: string | null;
+  // Numa Confirmação ou num elemento contra ou sem o avaliador, qual era. Ausente nos relatórios
+  // congelados quando só havia o Jev.
+  assessor?: AssessorId;
 }
 
 // Cada estado registrado do que pode ser revisto, superado ou válido.
@@ -140,6 +145,7 @@ export interface ReportSource extends ConstraintsAndPreferencesState {
   blocks: Block[];
   pendencies: Pendency[];
   stageConfirmations: StageConfirmation[];
+  stageAssessments: Pick<StageAssessment, "id" | "assessor">[];
   stagePointsByStage: Record<Stage, StagePointState[]>;
   options: Option[];
   comparisonMatrix: ComparisonMatrixRow[];
@@ -213,18 +219,27 @@ function assumptionsOf(source: ReportSource): Assumption[] {
   );
   const confirmations = source.stageConfirmations.flatMap((confirmation): Assumption[] => {
     const subject = `Confirmação da Etapa ${confirmation.stage}`;
+    const assessor = source.stageAssessments.find((item) => item.id === confirmation.stageAssessmentId)?.assessor;
     if (confirmation.justification !== null) {
-      return [{ kind: "confirmed_against_assessment", stage: confirmation.stage, subject, text: confirmation.justification }];
+      return [{ kind: "confirmed_against_assessment", stage: confirmation.stage, subject, text: confirmation.justification, assessor }];
     }
-    // Havia o que avaliar, e o Jev falhou.
+    // Havia o que avaliar, e o avaliador falhou.
     if (confirmation.stageAssessmentId !== null && confirmation.withoutAssessment) {
-      return [{ kind: "confirmed_without_assessment", stage: confirmation.stage, subject, text: null }];
+      return [{ kind: "confirmed_without_assessment", stage: confirmation.stage, subject, text: null, assessor }];
     }
     return [];
   });
   const kept = source.executionPlan.flatMap((element): Assumption[] =>
     element.compatibility.status === "kept"
-      ? [{ kind: "plan_element_kept", stage: "E", subject: element.name, text: element.compatibility.decision?.justification ?? null }]
+      ? [
+          {
+            kind: "plan_element_kept",
+            stage: "E",
+            subject: element.name,
+            text: element.compatibility.decision?.justification ?? null,
+            assessor: element.compatibility.assessment?.assessor,
+          },
+        ]
       : [],
   );
   return [...points, ...clarifications, ...confirmations, ...kept];

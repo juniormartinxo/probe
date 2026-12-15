@@ -404,7 +404,7 @@ function QuestionView({
             onClick={() => save(edit.basedOnVersionId)}
           >
             {saving
-              ? // Uma Versão nova sobre resposta que uma síntese confirmou espera a Avaliação de impacto do Jev.
+              ? // Uma Versão nova sobre resposta que uma síntese confirmou espera a Avaliação de impacto.
                 synthesized && question.answer
                 ? "Salvando e avaliando o impacto…"
                 : "Salvando…"
@@ -497,7 +497,7 @@ function AnswerInput({
   );
 }
 
-// Uma Versão nova depois da síntese confirmada passa pela reavaliação: a síntese a confirma quando o Jev
+// Uma Versão nova depois da síntese confirmada passa pela reavaliação: a síntese a confirma quando o avaliador
 // não vê impacto ou o usuário a mantém ou reconfirma. Uma resposta dada depois da síntese a uma
 // Pergunta que estava sem resposta não tem o que reavaliar e segue sem confirmação.
 function savedAnswerStatus(confirmed: boolean, synthesized: boolean, reassessing: boolean): string {

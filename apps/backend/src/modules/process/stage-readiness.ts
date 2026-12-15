@@ -92,7 +92,7 @@ export interface ReadyStage extends ConstraintsAndPreferencesState {
 }
 
 // A Etapa atual de um Processo aberto, com o enunciado confirmado e nenhum Ponto aberto: o que a
-// Avaliação do Jev e a Confirmação da Etapa exigem. Com `lock`, trava o Processo para a transação.
+// Avaliação e a Confirmação da Etapa exigem. Com `lock`, trava o Processo para a transação.
 export async function readyStage(
   db: Db,
   processId: string,

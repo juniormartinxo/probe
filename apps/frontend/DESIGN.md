@@ -191,7 +191,7 @@ O Processo aberto é um quadro com cinco colunas, uma por Etapa: P, R, O, B, E. 
 
 O material é papel milimetrado, tinta quase preta e um único azul, o cobalto. A superfície é plana e o tema é só claro. A cor forte fica nas colunas, nos cabeçalhos e na ação principal; o resto é papel e linha fina.
 
-Quem disse o quê tem forma própria, não só cor. A IA é tracejada em cobalto. O Jev é uma barra de distribuição. O que o usuário confirmou é tinta cheia.
+Quem disse o quê tem forma própria, não só cor. A IA é tracejada em cobalto. O avaliador é uma barra de distribuição. O que o usuário confirmou é tinta cheia.
 
 **Key Characteristics:**
 - Cinco colunas, sempre na ordem P·R·O·B·E, com uma só aberta.
@@ -211,13 +211,13 @@ Papel quente, tinta quase preta e um azul-cobalto; vermelho, âmbar e musgo só 
 - **Cobalto claro** (`cobalt-soft`, #eef0fb): fundo do que a IA sugere e da alternativa marcada num campo de escolha.
 
 ### Secondary
-- **Sinal** (`signal`, #d23c26): a parte ruim da barra do Jev e o ponto de aviso na navegação estreita. Não é cor de texto.
+- **Sinal** (`signal`, #d23c26): a parte ruim da barra do avaliador e o ponto de aviso na navegação estreita. Não é cor de texto.
 - **Vermelho de texto** (`destructive`, #b42d19): mensagens de erro, violação de Restrição, "Pede revisão" e Badge de Opção inviável.
 - **Sinal claro e linha de sinal** (`signal-soft`, #faece8; `signal-line`, #e3a79c): fundo e borda do que bloqueia a Confirmação e da Opção inviável.
 
 ### Tertiary
-- **Âmbar** (`amber`, #c97a12; `amber-soft`, #f6ead3; `amber-ink`, #7c4a06): informação insuficiente na barra do Jev, falha ou decisão à espera, rascunho não salvo.
-- **Musgo** (`moss`, #3f7a4f; `moss-soft`, #dcebdf; `moss-ink`, #24573a): a parte boa da barra do Jev, Ponto coberto, Opção viável, elemento compatível.
+- **Âmbar** (`amber`, #c97a12; `amber-soft`, #f6ead3; `amber-ink`, #7c4a06): informação insuficiente na barra do avaliador, falha ou decisão à espera, rascunho não salvo.
+- **Musgo** (`moss`, #3f7a4f; `moss-soft`, #dcebdf; `moss-ink`, #24573a): a parte boa da barra do avaliador, Ponto coberto, Opção viável, elemento compatível.
 
 ### Neutral
 - **Papel** (`background`, #f4f2ec): fundo do app e texto sobre a tinta.
@@ -236,7 +236,7 @@ Papel quente, tinta quase preta e um azul-cobalto; vermelho, âmbar e musgo só 
 
 **Regra do Cobalto Cheio e do Cobalto Tracejado.** Cobalto cheio é a Etapa atual, a ação ou a Escolha. Cobalto tracejado é a IA. Os dois nunca trocam de papel.
 
-**Regra do "Sim" do Jev.** Na barra do Jev, a cor segue a notícia, não a palavra. "Sim" é musgo quando cobre ou é compatível, e sinal quando viola, conflita ou afeta. "Insuficiente" é sempre âmbar.
+**Regra do "Sim" do avaliador.** Na barra do avaliador, a cor segue a notícia, não a palavra. "Sim" é musgo quando cobre ou é compatível, e sinal quando viola, conflita ou afeta. "Insuficiente" é sempre âmbar.
 
 ## Typography
 
@@ -255,7 +255,7 @@ Uma família em duas larguras. A semicondensada fica nos títulos e nas letras d
 - **Item title** (700, 1.125rem, 1.25): nome de um item, como um Ponto avaliado ou uma Opção na matriz.
 - **Body** (`text-base`, 400, 1.0625rem, 1.5): texto digitado nos campos, alternativas de resposta e o texto em vigor de uma síntese ou do plano.
 - **Body, controles** (`text-sm`, 400, 1rem, 1.5): o corpo padrão da coluna e do relatório. Com peso 600, é o texto de botões e rótulos.
-- **Label** (`text-xs`, 400, 0.875rem, 1.45): datas, origem, legenda da barra do Jev, resumo da lombada. Com peso 600, é o texto do Badge.
+- **Label** (`text-xs`, 400, 0.875rem, 1.45): datas, origem, legenda da barra do avaliador, resumo da lombada. Com peso 600, é o texto do Badge.
 
 O texto corrido para em 72ch; as seções do relatório, em 76ch. Números que mudam ou se comparam usam algarismos tabulares.
 
@@ -280,7 +280,7 @@ O texto corrido para em 72ch; as seções do relatório, em 76ch. Números que m
 
 **Processo finalizado.** As cinco colunas viram um quadro fixo, na proporção `1fr 1fr 1fr 1.2fr 1.2fr`. Abaixo vem o relatório, em até 76rem, com índice lateral de 15rem a partir de 1024px. Em telas menores, as colunas empilham.
 
-**Configuração.** Uma coluna de até 48rem sobre a grade de papel, com um cartão por assunto: "CLI e modelo" e "Conexão". No primeiro, cada CLI é uma linha entre divisórias, com o rádio à esquerda (11rem) e o modelo à direita. Abaixo de 640px, o modelo desce para baixo do nome.
+**Configuração.** Uma coluna de até 48rem sobre a grade de papel, com um cartão por assunto: "CLI e modelo", "Conexão" e "Avaliador" (mesmas linhas com rádio; à direita, o modelo e o botão Testar). No primeiro, cada CLI é uma linha entre divisórias, com o rádio à esquerda (11rem) e o modelo à direita. Abaixo de 640px, o modelo desce para baixo do nome.
 
 **Ritmo.** Base de 4px. Itens próximos usam 4px a 12px; blocos e cartões, 16px a 24px por dentro; partes da coluna ficam a 36px uma da outra. As margens laterais da coluna são de 16px no celular e 32px a partir de 640px.
 
@@ -303,7 +303,7 @@ A Matriz qualitativa mostra uma borda esmaecida à direita enquanto há coluna e
 
 ## Shapes
 
-Cantos discretos: 5px em Badges e blocos P·R·O·B·E, 7px em botões e campos, 8px em cartões e avisos. A caixa de seleção usa 4px. As colunas, os cabeçalhos e a faixa da IA trabalhando têm canto reto. Círculo completo só no botão de rádio, na barra do Jev e nos pontos de aviso.
+Cantos discretos: 5px em Badges e blocos P·R·O·B·E, 7px em botões e campos, 8px em cartões e avisos. A caixa de seleção usa 4px. As colunas, os cabeçalhos e a faixa da IA trabalhando têm canto reto. Círculo completo só no botão de rádio, na barra do avaliador e nos pontos de aviso.
 
 Bordas sólidas têm 1px. O tracejado em cobalto é reservado à IA. A grade de papel (`bg-grid-paper`) tem linhas de 1px em tinta a 4%, a cada 28px. Ela marca as Etapas à frente e o fundo das páginas de Processos e Configuração. Não vai atrás do trabalho da coluna aberta.
 
@@ -320,14 +320,14 @@ Firmes e planos. No máximo um botão principal por grupo de ações.
 - **Paper:** folha com texto em cobalto profundo. Só sobre o cabeçalho em tinta ou cobalto; no de tinta, o texto é tinta.
 - **States:** foco com anel de 3px em cobalto a 50% (branco a 60% no `paper`); pressionado encolhe a 98%; desabilitado fica a 45% de opacidade. Enquanto salva ou sincroniza, o rótulo muda ("Salvando…", "Sincronizando…"); o ícone de sincronizar gira, menos com movimento reduzido.
 
-**Regra dos Botões de Mesmo Peso.** Quando o Jev não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em "Viola a Restrição" e "Cumpre a Restrição", e em "Abrir Pendência de conflito" e "Não é conflito". O app não sugere lado por meio do botão.
+**Regra dos Botões de Mesmo Peso.** Quando o avaliador não tem certeza, as respostas possíveis usam a mesma variante e o mesmo tamanho: `outline`, `sm`. É assim em "Viola a Restrição" e "Cumpre a Restrição", e em "Abrir Pendência de conflito" e "Não é conflito". O app não sugere lado por meio do botão.
 
 ### Chips
 Badges de 5px de raio, texto de 14px com peso 600 e 2px por 8px de espaço interno.
 - **Confirmado (`default`):** tinta cheia. Marca o que o usuário confirmou ou manteve.
 - **IA (`ai`):** borda tracejada em cobalto sobre cobalto claro.
 - **Viável ou válido (`success`), à espera (`warning`), inviável ou em conflito (`destructive`):** musgo, âmbar e vermelho.
-- **Neutro (`secondary`, `outline`):** nome de um Ponto, tipo de Derivação, "Avaliação do Jev".
+- **Neutro (`secondary`, `outline`):** nome de um Ponto, tipo de Derivação, "Avaliação do Jev" (ou de quem julgou).
 
 ### Cards / Containers
 - **Parte da coluna (`StepSection`):** sem cartão. Uma linha no topo separa da anterior. Com `attention`, vira um bloco em sinal claro com borda e ícone de alerta.
@@ -354,8 +354,8 @@ A lombada é um botão. Ao abrir, troca de lugar com o painel da mesma Etapa, e 
 
 O cabeçalho da coluna atual traz a letra, o nome, um traço por Ponto (branco cheio no que já foi fechado, branco a 30% no aberto), a contagem em texto e o botão do próximo passo. Numa Etapa consultada, o botão volta para a atual.
 
-### Barra de distribuição do Jev
-Barra de 8px com três partes: sim, não e insuficiente. Abaixo, a legenda com as três porcentagens. Acima, a resposta em texto e a confiança. Os valores aparecem como vieram, altos ou baixos. Se o Jev falhou, não há barra: aparecem o motivo e o que o usuário pode fazer.
+### Barra de distribuição do avaliador
+Barra de 8px com três partes: sim, não e insuficiente. Abaixo, a legenda com as três porcentagens. Acima, a resposta em texto e a confiança. Os valores aparecem como vieram, altos ou baixos. Se o avaliador falhou, não há barra: aparecem o motivo e o que o usuário pode fazer.
 
 ### A IA
 Toda sugestão aparece em fundo cobalto claro, com borda tracejada em cobalto e o Badge que a identifica. Enquanto a IA trabalha, a faixa `AiWorking` mostra o mesmo tracejado em movimento e uma frase com o que está sendo feito. Na Matriz qualitativa, a coluna sugerida leva o fundo e o Badge.
@@ -364,16 +364,16 @@ Toda sugestão aparece em fundo cobalto claro, com borda tracejada em cobalto e 
 O que vale está em tinta: Badge "Confirmado", a Escolha em bloco de tinta, a Pergunta respondida e a coluna da Etapa confirmada. Uma Opção inviável fica riscada na matriz e no quadro finalizado, com a Restrição violada por perto. Na lombada, aparece só riscada.
 
 ### Named Rules
-**Regra das Três Vozes.** A IA é sempre tracejada em cobalto. O Jev é sempre uma barra de distribuição, com a confiança em texto. O usuário é sempre tinta cheia. Uma sugestão aceita perde o tracejado. A única exceção da tinta é a Escolha no quadro finalizado, em cobalto cheio.
+**Regra das Três Vozes.** A IA é sempre tracejada em cobalto. O avaliador é sempre uma barra de distribuição, com a confiança em texto. O usuário é sempre tinta cheia. Uma sugestão aceita perde o tracejado. A única exceção da tinta é a Escolha no quadro finalizado, em cobalto cheio.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do:** mostre o estado de uma Etapa com tinta (confirmada), cobalto (atual) ou papel (à frente), e repita o estado em texto visível ou para leitor de tela.
 - **Do:** use `Callout tone="ai"` e `Badge variant="ai"` em toda sugestão da IA, e `AiWorking` enquanto ela trabalha.
-- **Do:** mostre o julgamento do Jev com `DistributionBar`, informando em `yesIs` se o "sim" é boa ou má notícia.
+- **Do:** mostre o julgamento do avaliador com `DistributionBar`, informando em `yesIs` se o "sim" é boa ou má notícia.
 - **Do:** ponha primeiro na coluna o que bloqueia e, em seguida, o que `nextStep` pede.
-- **Do:** dê o mesmo peso (`outline`, `sm`) às respostas possíveis quando o Jev não tem certeza.
+- **Do:** dê o mesmo peso (`outline`, `sm`) às respostas possíveis quando o avaliador não tem certeza.
 - **Do:** reduza as lombadas à letra (4.5rem) quando o conteúdo precisar da largura, e mantenha o nome no `aria-label`.
 - **Do:** mantenha montados os painéis fechados, para não perder o que está nos campos.
 - **Do:** dê a toda animação nova um comportamento para `prefers-reduced-motion`.
@@ -381,7 +381,7 @@ O que vale está em tinta: Badge "Confirmado", a Escolha em bloco de tinta, a Pe
 ### Don't:
 - **Don't:** use borda tracejada em cobalto em algo que não veio da IA.
 - **Don't:** apresente como tinta cheia uma sugestão que o usuário ainda não confirmou.
-- **Don't:** esconda a confiança baixa nem troque a barra do Jev por um selo de certo ou errado.
+- **Don't:** esconda a confiança baixa nem troque a barra do avaliador por um selo de certo ou errado.
 - **Don't:** indique estado só pela cor.
 - **Don't:** use texto menor que 14px nem trate `text-sm` como 14px.
 - **Don't:** ponha a grade de papel atrás do trabalho da coluna aberta.

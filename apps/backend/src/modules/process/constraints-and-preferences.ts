@@ -21,7 +21,7 @@ export interface StatedItem {
   withdrawnAt: Date | null;
 }
 
-// O que o item diz, como o usuário o registra e como a IA e o Jev o recebem.
+// O que o item diz, como o usuário o registra e como a IA e o avaliador o recebem.
 export interface ItemStatement {
   statement: string;
   scope: string | null;

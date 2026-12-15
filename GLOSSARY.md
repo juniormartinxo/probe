@@ -145,8 +145,13 @@ Cada estado registrado de uma resposta; alterar uma resposta cria uma nova Vers�
 _Code_: `AnswerVersion`
 _Avoid_: Revisão, edição
 
+**Avaliador**:
+Modelo de julgamento externo que faz as Avaliações: o Jev (TypeSafe), o Clef (Cloudflare) ou o Decisions (OpenAI). Um deles é o ativo, escolhido pelo usuário na configuração, e faz as próximas Avaliações; nenhuma falha o troca. Todos recebem a mesma rubrica e seguem o mesmo limite de confiança.
+_Code_: `Assessor`
+_Avoid_: Juiz, Jev (quando vale para qualquer um), IA, provedor
+
 **Avaliação**:
-Julgamento estruturado do Jev sobre o estado do Processo, como cobertura de um Ponto, violação de Restrição por uma Opção, impacto de uma nova Versão ou conflito entre respostas. Informa o usuário, nunca confirma nada.
+Julgamento estruturado de um avaliador sobre o estado do Processo, como cobertura de um Ponto, violação de Restrição por uma Opção, impacto de uma nova Versão ou conflito entre respostas. Guarda qual avaliador e qual modelo a fizeram. Informa o usuário, nunca confirma nada.
 _Code_: `Assessment`
 _Avoid_: Julgamento, questão, análise
 
@@ -156,12 +161,12 @@ _Code_: `Confirmation`
 _Avoid_: Conclusão, aprovação, validação
 
 **Reavaliação**:
-Revisão de uma Confirmação (síntese de bloco ou Etapa) que dependia de algo que mudou: uma Versão já superada ou uma Restrição revista. Abre-se com a mudança e passa pela Avaliação de impacto do Jev; termina quando a Confirmação passa a sustentar a mudança (sem impacto, mantida pelo usuário ou reconfirmada). Enquanto não termina, bloqueia a Confirmação da Etapa da Pergunta (na Revisão de Restrição, a da Etapa revista) e das seguintes; com impacto, vira Pendência de reavaliação.
+Revisão de uma Confirmação (síntese de bloco ou Etapa) que dependia de algo que mudou: uma Versão já superada ou uma Restrição revista. Abre-se com a mudança e passa pela Avaliação de impacto; termina quando a Confirmação passa a sustentar a mudança (sem impacto, mantida pelo usuário ou reconfirmada). Enquanto não termina, bloqueia a Confirmação da Etapa da Pergunta (na Revisão de Restrição, a da Etapa revista) e das seguintes; com impacto, vira Pendência de reavaliação.
 _Code_: `Reassessment` (de uma Revisão de Restrição: `ConstraintReassessment`; a Avaliação: `ImpactAssessment`)
 _Avoid_: Revalidação, invalidação
 
 **Conflito**:
-Duas respostas confirmadas que não podem valer ao mesmo tempo, como um prazo de duas semanas e uma dependência obrigatória de uma integração que só fica disponível em um mês. Uma Preferência não atendida não é conflito. Quando respostas passam a confirmadas (pela síntese do Bloco ou depois de uma mudança), o Jev avalia cada par que elas formam entre si e com as respostas já confirmadas; um `yes` confiante abre a Pendência de conflito, e um julgamento incerto ou uma falha do Jev deixam a decisão com o usuário, que abre a Pendência ou descarta o conflito. Enquanto não há decisão, a Confirmação da Etapa das respostas e das seguintes espera.
+Duas respostas confirmadas que não podem valer ao mesmo tempo, como um prazo de duas semanas e uma dependência obrigatória de uma integração que só fica disponível em um mês. Uma Preferência não atendida não é conflito. Quando respostas passam a confirmadas (pela síntese do Bloco ou depois de uma mudança), o avaliador julga cada par que elas formam entre si e com as respostas já confirmadas; um `yes` confiante abre a Pendência de conflito, e um julgamento incerto ou uma falha do avaliador deixam a decisão com o usuário, que abre a Pendência ou descarta o conflito. Enquanto não há decisão, a Confirmação da Etapa das respostas e das seguintes espera.
 _Code_: `ConflictPair` (a verificação que reúne os pares das respostas recém-confirmadas: `ConflictCheck`; a Avaliação: `ConflictAssessment`)
 _Avoid_: Contradição, inconsistência
 
@@ -183,7 +188,7 @@ _Code_: `Constraint`
 _Avoid_: Restrição inegociável, requisito, condição
 
 **Revisão de Restrição**:
-Mudança explícita de uma Restrição em vigor: o usuário a retira e, se houver, registra a que a substitui (uma Restrição nova ou uma Preferência), com uma nota; as duas ficam no histórico. Vale em qualquer Etapa a partir de R, como resolução de uma Pendência de conflito ou avulsa, depois da Etapa R. Cada Confirmação de Etapa que sustentava a Restrição passa pela Avaliação de impacto do Jev, numa Reavaliação.
+Mudança explícita de uma Restrição em vigor: o usuário a retira e, se houver, registra a que a substitui (uma Restrição nova ou uma Preferência), com uma nota; as duas ficam no histórico. Vale em qualquer Etapa a partir de R, como resolução de uma Pendência de conflito ou avulsa, depois da Etapa R. Cada Confirmação de Etapa que sustentava a Restrição passa pela Avaliação de impacto, numa Reavaliação.
 _Code_: `ConstraintRevision`
 _Avoid_: Edição de Restrição, afrouxamento
 
@@ -198,7 +203,7 @@ _Code_: `Option` (origem `ai` ou `user`; estado `suggested`, `accepted` ou `disc
 _Avoid_: Alternativa, solução, proposta
 
 **Opção inviável**:
-Opção aceita que viola uma Restrição em vigor, segundo o Jev (com confiança) ou segundo o usuário, quando o Jev não teve certeza ou não respondeu. Nenhuma vantagem em outra dimensão a compensa; só uma Revisão de Restrição a devolve. A Etapa O só se confirma com pelo menos uma Opção viável: sem nenhuma, a aplicação mostra os impedimentos e oferece novas Opções ou a revisão de Restrições.
+Opção aceita que viola uma Restrição em vigor, segundo o avaliador (com confiança) ou segundo o usuário, quando o avaliador não teve certeza ou não respondeu. Nenhuma vantagem em outra dimensão a compensa; só uma Revisão de Restrição a devolve. A Etapa O só se confirma com pelo menos uma Opção viável: sem nenhuma, a aplicação mostra os impedimentos e oferece novas Opções ou a revisão de Restrições.
 _Code_: `viability` (`viable`, `inviable`, `undecided`); cada par: `OptionConstraintPair`, avaliado numa `OptionCheck` (a Avaliação: `OptionAssessment`)
 _Avoid_: Opção eliminada, opção descartada
 
@@ -228,7 +233,7 @@ _Code_: `ExecutionPlan` (cada elemento: `ExecutionPlanElement`, `first_step`, `s
 _Avoid_: Plano de ação, próximos passos
 
 **Avaliação de compatibilidade**:
-Avaliação do Jev sobre se um elemento do Plano de execução é compatível com a Escolha em vigor, pedida ao gravar o elemento. Só `yes` confiante o dá por compatível; com `no`, `insufficient` ou confiança baixa, o usuário reescreve o elemento ou o mantém com justificativa, e com o Jev em falha tenta de novo ou o mantém sem Avaliação. Uma troca de Escolha a desatualiza.
+Avaliação sobre se um elemento do Plano de execução é compatível com a Escolha em vigor, pedida ao gravar o elemento. Só `yes` confiante o dá por compatível; com `no`, `insufficient` ou confiança baixa, o usuário reescreve o elemento ou o mantém com justificativa, e com o avaliador em falha tenta de novo ou o mantém sem Avaliação. Uma troca de Escolha a desatualiza.
 _Code_: `PlanAssessment` (estado do elemento: `PlanCompatibilityStatus`; a decisão do usuário: `PlanDecision`)
 _Avoid_: Validação do plano
 

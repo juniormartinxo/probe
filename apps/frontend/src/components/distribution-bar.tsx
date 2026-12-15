@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-// A voz do Jev: a distribuição das probabilidades como veio. `yesIs` diz se o "sim" é boa notícia
+// A voz do avaliador: a distribuição das probabilidades como veio. `yesIs` diz se o "sim" é boa notícia
 // (cobre, é compatível) ou má (viola, conflita, afeta); "insuficiente" é sempre âmbar.
 export function DistributionBar({
   probabilities: { yes, no, insufficient },

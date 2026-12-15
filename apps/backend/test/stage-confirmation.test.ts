@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAssistant, defaultSynthesis } from "./support/fake-assistant.ts";
-import { FakeAssessor, JEV_MODEL, coverageOutcome, verdict } from "./support/fake-assessor.ts";
+import { FakeAssessor, ASSESSOR_MODEL, coverageOutcome, verdict } from "./support/fake-assessor.ts";
 import { processApi, statement } from "./support/process-api.ts";
 import { createTestApp, resetDatabase, type TestApp } from "./support/test-app.ts";
 
@@ -23,7 +23,7 @@ const suggestionOf = (key: string) => {
   return { covered, reason };
 };
 
-describe("Jev Assessment of a Stage", () => {
+describe("Assessment of a Stage", () => {
   it("judges each Point given as covered from the confirmed answers, next to the AI suggestion", async () => {
     const { id, block } = await api.processWithClosedPoints();
 
@@ -51,8 +51,8 @@ describe("Jev Assessment of a Stage", () => {
     expect(stageAssessment).toMatchObject({
       stage: "P",
       status: "completed",
-      requestedModel: JEV_MODEL,
-      jevModel: JEV_MODEL,
+      requestedModel: ASSESSOR_MODEL,
+      assessorModel: ASSESSOR_MODEL,
       rubricRevision: expect.stringMatching(/^sha256:[0-9a-f]{16}$/),
       failureReason: null,
       outdated: false,
@@ -137,19 +137,19 @@ describe("Jev Assessment of a Stage", () => {
   });
 });
 
-describe("Jev unavailable", () => {
+describe("assessor unavailable", () => {
   it("is recorded, and the user can try again", async () => {
     const { id } = await api.processWithClosedPoints();
-    assessor.willRespond({ status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." });
+    assessor.willRespond({ status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." });
 
     const failed = await api.assess(id);
     const retried = await api.assess(id);
 
     expect(failed).toMatchObject({
       status: "failed",
-      jevModel: null,
-      failureReason: "jev_unavailable",
-      message: "O Jev não respondeu em 60 s.",
+      assessorModel: null,
+      failureReason: "assessor_unavailable",
+      message: "O avaliador não respondeu em 60 s.",
       assessments: [],
       outdated: false,
     });
@@ -159,7 +159,7 @@ describe("Jev unavailable", () => {
 
   it("lets the user confirm the Stage without an Assessment, and that is recorded", async () => {
     const { id } = await api.processWithClosedPoints();
-    assessor.willRespond({ status: "failed", reason: "jev_unavailable", message: "Fora do ar." });
+    assessor.willRespond({ status: "failed", reason: "assessor_unavailable", message: "Fora do ar." });
     const failed = await api.assess(id);
 
     const response = await api.confirmStage(id, { stageAssessmentId: failed.id });
@@ -180,7 +180,7 @@ describe("Jev unavailable", () => {
 
   it("is what a judgment outside the Points asked becomes, whatever the Assessor", async () => {
     const { id } = await api.processWithClosedPoints();
-    assessor.willRespond({ status: "completed", model: JEV_MODEL, result: { real_problem: verdict("yes") } });
+    assessor.willRespond({ status: "completed", model: ASSESSOR_MODEL, result: { real_problem: verdict("yes") } });
 
     const stageAssessment = await api.assess(id);
 
@@ -189,7 +189,7 @@ describe("Jev unavailable", () => {
 });
 
 describe("Stage Confirmation", () => {
-  it("with the Jev in agreement, confirms Stage P and opens Stage R", async () => {
+  it("with the assessor in agreement, confirms Stage P and opens Stage R", async () => {
     const { id } = await api.processWithClosedPoints();
     const stageAssessment = await api.assess(id);
 
@@ -253,7 +253,7 @@ describe("Stage Confirmation", () => {
     ]);
   });
 
-  it("against the Jev, is refused without a justification", async () => {
+  it("against the assessor, is refused without a justification", async () => {
     const { id } = await api.processWithClosedPoints();
     assessor.willRespond(coverageOutcome({ consequence: verdict("no", 0.71) }));
     const stageAssessment = await api.assess(id);
@@ -275,11 +275,11 @@ describe("Stage Confirmation", () => {
     expect(process.stageConfirmations).toEqual([]);
   });
 
-  it("against the Jev, is accepted with the justification recorded", async () => {
+  it("against the assessor, is accepted with the justification recorded", async () => {
     const { id } = await api.processWithClosedPoints();
     assessor.willRespond(coverageOutcome({ consequence: verdict("no", 0.71) }));
     const stageAssessment = await api.assess(id);
-    const justification = "Os atrasos nas entregas são a consequência; o Jev não os ligou ao Ponto.";
+    const justification = "Os atrasos nas entregas são a consequência; o avaliador não os ligou ao Ponto.";
 
     const response = await api.confirmStage(id, { stageAssessmentId: stageAssessment.id, justification: ` ${justification} ` });
 
@@ -288,7 +288,7 @@ describe("Stage Confirmation", () => {
     expect((await api.getProcess(id)).currentStage).toBe("R");
   });
 
-  it("tells apart the Jev disagreeing with the AI from the Jev disagreeing with the coverage given", async () => {
+  it("tells apart the assessor disagreeing with the AI from the assessor disagreeing with the coverage given", async () => {
     // A IA sugeriu a urgência aberta; o usuário a deu por coberta mesmo assim.
     const { id, block } = await api.processWithAnsweredBlock();
     const proposal = await api.synthesize(id, block.id);

@@ -16,27 +16,27 @@ export type PendencyReason = "unknown_information" | "reassessment" | "conflict"
 // esclarecimento do usuário.
 export type PendencyResolution = "answered" | "reconfirmed" | "corrected" | "clarified" | "constraint_revised";
 
-// Pendência de reavaliação: uma mudança afeta a Confirmação que dependia do que mudou, segundo o Jev
-// (`openedBy: "jev"`) ou segundo o usuário, quando o Jev não teve certeza ou não respondeu. A mudança
+// Pendência de reavaliação: uma mudança afeta a Confirmação que dependia do que mudou, segundo o avaliador
+// (`openedBy: "assessor"`) ou segundo o usuário, quando o avaliador não teve certeza ou não respondeu. A mudança
 // é a Versão nova de uma resposta (com a anterior) ou uma Revisão de Restrição.
 export interface ReassessmentDetail {
   answerVersionId: string | null;
   previousAnswerVersionId: string | null;
   constraintRevisionId: string | null;
   confirmation: DependentConfirmation;
-  openedBy: "jev" | "user";
+  openedBy: "assessor" | "user";
   // A Avaliação de impacto que a originou (no caso do usuário, a que ele viu, concluída ou falha).
   impactAssessment: ImpactAssessment;
 }
 
-// Pendência de conflito: duas respostas confirmadas são incompatíveis entre si, segundo o Jev
-// (`openedBy: "jev"`) ou segundo o usuário, quando o Jev não teve certeza ou não respondeu.
+// Pendência de conflito: duas respostas confirmadas são incompatíveis entre si, segundo o avaliador
+// (`openedBy: "assessor"`) ou segundo o usuário, quando o avaliador não teve certeza ou não respondeu.
 export interface ConflictDetail {
   checkId: string;
   pairId: string;
   // A resposta que acabou de ser confirmada e a outra.
   answers: [ConflictingAnswerRef, ConflictingAnswerRef];
-  openedBy: "jev" | "user";
+  openedBy: "assessor" | "user";
   // A Avaliação de conflito que a originou (no caso do usuário, a que ele viu, concluída ou falha).
   conflictAssessment: ConflictAssessment;
   // A pergunta com que a IA orienta a resolução; null enquanto não foi pedida.

@@ -3,7 +3,15 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../../db/database.ts";
 import { listAiRequests, type AiRequestRunner, type Attempt, type AttemptStatus, type OnCompleted } from "../ai/ai-requests.ts";
 import type { Assistant, Cli, GeneratedOptions, KnownOption, OptionProposalInput } from "../ai/assistant.ts";
-import { failureOnThrow, type Assessor, type AssessorOutcome, type OptionViolationInput, type Verdict } from "../assessments/assessor.ts";
+import {
+  type ActiveAssessor,
+  type Assessor,
+  assessorColumns,
+  type AssessorOutcome,
+  failureOnThrow,
+  type OptionViolationInput,
+  type Verdict,
+} from "../assessments/assessor.ts";
 import { verdictProblem } from "../assessments/impact-assessments.ts";
 import { OPTION_RUBRIC_REVISION } from "../assessments/option-rubric.ts";
 import type { SettingsModule } from "../settings/settings.ts";
@@ -50,8 +58,8 @@ export type OptionViability = "viable" | "inviable" | "undecided";
 export interface OptionViolation {
   constraintId: string;
   statement: string;
-  // Quem decidiu a violação: o Jev, com confiança, ou o usuário.
-  decidedBy: "jev" | "user";
+  // Quem decidiu a violação: o avaliador, com confiança, ou o usuário.
+  decidedBy: "assessor" | "user";
 }
 
 // Proposta de Opções pedida à IA; `optionIds` são as Opções que a tentativa concluída sugeriu.
@@ -102,7 +110,7 @@ export type OptionRetryError = CheckError | "option_check_assessed";
 
 export type OptionDecisionError = CheckError | "option_pair_not_found" | "option_pair_decided" | "assessment_required" | "unknown_assessment";
 
-// O que o usuário decide sobre pares em que o Jev não teve certeza ou não respondeu, sobre a
+// O que o usuário decide sobre pares em que o avaliador não teve certeza ou não respondeu, sobre a
 // Avaliação que ele viu: a Opção viola a Restrição ou a cumpre.
 export interface OptionDecision {
   optionAssessmentId: string;
@@ -130,7 +138,7 @@ export interface Options {
   ): Promise<{ ok: true; option: Option } | { ok: false; error: OptionAcceptanceError }>;
   // Descarta uma Opção, sugerida ou aceita; ela fica no histórico.
   discard(processId: string, optionId: string): Promise<{ ok: true; option: Option } | { ok: false; error: OptionDiscardError }>;
-  // Forma os pares de Opções aceitas e Restrições em vigor ainda não avaliados e pede ao Jev a
+  // Forma os pares de Opções aceitas e Restrições em vigor ainda não avaliados e pede ao avaliador a
   // Avaliação deles: depois de uma Opção aceita, de uma Revisão de Restrição ou a pedido do usuário,
   // quando uma verificação se perdeu. Não lança: uma falha fica no log.
   assessMissing(processId: string): Promise<void>;
@@ -147,7 +155,7 @@ const optionStatus = (row: { acceptedAt: Date | null; discardedAt: Date | null }
   row.discardedAt !== null ? "discarded" : row.acceptedAt !== null ? "accepted" : "suggested";
 
 // A viabilidade de uma Opção aceita, pelos pares dela com cada Restrição em vigor: inviável se viola
-// alguma, sem decisão se algum par ainda espera o Jev ou o usuário (ou nem foi formado), viável se
+// alguma, sem decisão se algum par ainda espera o avaliador ou o usuário (ou nem foi formado), viável se
 // cumpre todas. Nenhuma vantagem em outra dimensão entra na conta (ADR 0006).
 function viabilityOf(
   optionId: string,
@@ -193,7 +201,7 @@ export async function optionsOf(db: Db, process: { id: string; stagePointsVersio
   }));
 }
 
-// Como a IA e o Jev se referem à Opção: pela ordem em que foi registrada no Processo ("O1"), entre
+// Como a IA e o avaliador se referem à Opção: pela ordem em que foi registrada no Processo ("O1"), entre
 // todas as Opções de `optionsOf`.
 export const optionRefOf = (options: { id: string }[], optionId: string): string => `O${options.findIndex((option) => option.id === optionId) + 1}`;
 
@@ -337,7 +345,7 @@ const saveSuggestions =
 
 const pairKey = (position: number) => `par_${position}`;
 
-// O que o Jev recebe sobre os pares da verificação: a Opção pela ordem em que foi registrada no Processo
+// O que o avaliador recebe sobre os pares da verificação: a Opção pela ordem em que foi registrada no Processo
 // ("O1") e a Restrição também ("R1").
 async function violationInputOf(db: Db, processId: string, checkId: string): Promise<{ input: OptionViolationInput; pairIds: Map<string, string> }> {
   const rows = await optionPairRowsOf(db, processId);
@@ -362,30 +370,31 @@ async function violationInputOf(db: Db, processId: string, checkId: string): Pro
 export function options(deps: {
   db: Db;
   assistant: Assistant;
-  assessor: Assessor;
+  activeAssessor: ActiveAssessor;
   runner: AiRequestRunner;
   settings: SettingsModule;
   log: FastifyBaseLogger;
 }): Options {
-  const { db, assistant, assessor, runner, settings, log } = deps;
+  const { db, assistant, activeAssessor, runner, settings, log } = deps;
 
   // Um julgamento válido para cada par, ou a falha, qualquer que seja o Assessor.
-  async function judge(input: OptionViolationInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
+  async function judge(assessor: Assessor, input: OptionViolationInput): Promise<AssessorOutcome<Record<string, Verdict>>> {
     const outcome = await failureOnThrow(() => assessor.assessOptions(input));
     if (outcome.status !== "completed") return outcome;
     for (const { key } of input.pairs) {
       const verdict = outcome.result[key];
-      const problem = verdict ? verdictProblem(verdict) : "O Jev não julgou todos os pares.";
+      const problem = verdict ? verdictProblem(verdict) : "O avaliador não julgou todos os pares.";
       if (problem) return { status: "failed", reason: "invalid_output", message: problem };
     }
     return outcome;
   }
 
-  // Chama o Jev fora da transação (o Processo não fica travado enquanto ele responde) e grava a
+  // Chama o avaliador fora da transação (o Processo não fica travado enquanto ele responde) e grava a
   // Avaliação, concluída ou falha.
   async function assess(processId: string, checkId: string): Promise<{ ok: true } | { ok: false; error: CheckError }> {
     const { input, pairIds } = await violationInputOf(db, processId, checkId);
-    const outcome = await judge(input);
+    const assessor = await activeAssessor();
+    const outcome = await judge(assessor, input);
     return db.transaction().execute(async (trx) => {
       const locked = await lockOpenProcess(trx, processId);
       if (!locked.ok) return locked;
@@ -394,12 +403,8 @@ export function options(deps: {
         .values({
           processId,
           checkId,
-          status: outcome.status,
-          requestedModel: assessor.model,
-          jevModel: outcome.status === "completed" ? outcome.model : null,
+          ...assessorColumns(outcome, assessor),
           rubricRevision: OPTION_RUBRIC_REVISION,
-          failureReason: outcome.status === "failed" ? outcome.reason : null,
-          message: outcome.status === "failed" ? outcome.message : null,
         })
         .returning("id")
         .executeTakeFirstOrThrow();

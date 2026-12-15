@@ -13,8 +13,8 @@ import { readyStage, type StageNotReady } from "./stage-readiness.ts";
 import { nextStage, type Stage } from "./stage.ts";
 
 // Confirmação da Etapa: o ato do usuário que dá a Etapa por estabelecida e abre a seguinte. Registra a
-// Avaliação do Jev que ele viu e a justificativa, obrigatória quando confirma contra o Jev. `withoutAssessment`: o
-// Jev falhou (ou não havia Ponto coberto a avaliar) e o usuário confirmou sem Avaliação.
+// Avaliação que ele viu e a justificativa, obrigatória quando confirma contra o avaliador. `withoutAssessment`: o
+// avaliador falhou (ou não havia Ponto coberto a avaliar) e o usuário confirmou sem Avaliação.
 export interface StageConfirmation {
   stage: Stage;
   stageAssessmentId: string | null;
@@ -96,7 +96,7 @@ export function stageConfirmations({ db }: { db: Db }): StageConfirmations {
         if (undecided.length > 0) {
           return { ok: false, error: "undecided_reassessments" } as const;
         }
-        // Respostas da Etapa ou das anteriores cuja compatibilidade ainda espera o Jev ou o usuário.
+        // Respostas da Etapa ou das anteriores cuja compatibilidade ainda espera o avaliador ou o usuário.
         if ((await undecidedConflictsBlocking(trx, processId, stage)).length > 0) {
           return { ok: false, error: "undecided_conflicts" } as const;
         }
@@ -118,7 +118,7 @@ export function stageConfirmations({ db }: { db: Db }): StageConfirmations {
           const latest = (await stageAssessmentsOf(trx, process, stage)).at(-1);
           if (latest?.id !== stageAssessmentId) return { ok: false, error: "unknown_assessment" } as const;
           if (latest.outdated) return { ok: false, error: "assessment_outdated" } as const;
-          // Contra o Jev, a decisão continua do usuário, desde que ele diga por quê.
+          // Contra o avaliador, a decisão continua do usuário, desde que ele diga por quê.
           const against = latest.assessments.some((assessment) => assessment.disagreesWithCoverage);
           if (against && justification === null) return { ok: false, error: "justification_required" } as const;
         }

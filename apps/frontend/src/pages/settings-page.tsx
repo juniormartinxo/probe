@@ -13,6 +13,7 @@ import {
   type ModelSync,
   type Settings,
 } from "@/api";
+import { AssessorCard } from "@/components/assessor-card";
 import { TopBar } from "@/components/app-shell";
 import { AiWorking, Callout } from "@/components/section";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function SettingsPage() {
           <header className="flex flex-col gap-2 pb-2">
             <h1 className="text-4xl leading-none font-extrabold">Configuração</h1>
             <p className="text-muted-foreground">
-              A credencial do executor e a chave do Jev ficam no ambiente do backend e não aparecem aqui.
+              A credencial do executor e as dos avaliadores ficam no ambiente do backend e não aparecem aqui.
             </p>
           </header>
           {loadError && (
@@ -69,6 +70,7 @@ export function SettingsPage() {
             <>
               <CliCard saved={saved} onSaved={setSaved} catalogs={catalogs} onSynced={setCatalogs} />
               <ConnectionCard saved={saved} />
+              <AssessorCard />
             </>
           )}
         </div>

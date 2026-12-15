@@ -44,7 +44,7 @@ async function firstQuestionOfP(id: string) {
   return { questionId: question.id as string, versionId: question.answer.current.id as string };
 }
 
-// Processo finalizado com história: a resposta 1.1 mudou sem impacto, segundo o Jev, e o plano B foi
+// Processo finalizado com história: a resposta 1.1 mudou sem impacto, segundo o avaliador, e o plano B foi
 // reescrito depois da Confirmação da Etapa E.
 async function finalizedOrigin() {
   const ids = await api.processInStageE();
@@ -339,7 +339,7 @@ describe("Changing a Reconsideration", () => {
     const changed = await api.answer(process.id, questionId, { selectedChoices: [0], basedOnVersionId: versionId });
 
     expect(changed.statusCode).toBe(201);
-    // A síntese do Bloco herdada sustentava a Versão superada: o Jev avalia o impacto sobre ela.
+    // A síntese do Bloco herdada sustentava a Versão superada: o avaliador julga o impacto sobre ela.
     expect(assessor.impactInputs.length).toBeGreaterThan(assessedBefore);
     const after = await api.getProcess(process.id);
     expect(after.pendencies).toEqual([expect.objectContaining({ reason: "reassessment", question: expect.objectContaining({ id: questionId }) })]);

@@ -123,16 +123,16 @@ describe("coverage Assessment through the Jev API", () => {
 
     const outcome = await assess(url, { apiKey: undefined });
 
-    expect(outcome).toMatchObject({ status: "failed", reason: "jev_not_configured" });
+    expect(outcome).toMatchObject({ status: "failed", reason: "assessor_not_configured" });
     expect(requests).toHaveLength(0);
   });
 
   it.each([
-    [401, "jev_unauthenticated"],
-    [429, "jev_rate_limited"],
-    [529, "jev_unavailable"],
-    [500, "jev_unavailable"],
-    [422, "jev_error"],
+    [401, "assessor_unauthenticated"],
+    [429, "assessor_rate_limited"],
+    [529, "assessor_unavailable"],
+    [500, "assessor_unavailable"],
+    [422, "assessor_error"],
   ])("reads HTTP %i as %s, without repeating the error body", async (status, reason) => {
     const { url } = await startJev((_request, reply) => reply.code(status).send({ error: "segredo ecoado" }));
 
@@ -146,7 +146,7 @@ describe("coverage Assessment through the Jev API", () => {
     const { url } = await startJev(() => ({}));
     await jev!.close();
 
-    expect(await assess(url)).toMatchObject({ status: "failed", reason: "jev_unavailable" });
+    expect(await assess(url)).toMatchObject({ status: "failed", reason: "assessor_unavailable" });
   });
 
   it("is unavailable when it does not answer in time", async () => {
@@ -154,7 +154,7 @@ describe("coverage Assessment through the Jev API", () => {
 
     const outcome = await assess(url, { timeoutMs: 100 });
 
-    expect(outcome).toMatchObject({ status: "failed", reason: "jev_unavailable" });
+    expect(outcome).toMatchObject({ status: "failed", reason: "assessor_unavailable" });
     await jev!.close().catch(() => {});
   });
 

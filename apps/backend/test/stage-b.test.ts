@@ -98,7 +98,7 @@ describe("The comparison matrix", () => {
       {
         option: { id: platformId, statement: platform, description: null },
         viability: "inviable",
-        violations: [{ constraintId, statement: costConstraint, decidedBy: "jev" }],
+        violations: [{ constraintId, statement: costConstraint, decidedBy: "assessor" }],
         comparison: null,
         history: [],
       },
@@ -413,7 +413,7 @@ describe("A Constraint revision in Stage B", () => {
     expect((await confirmStageB(id)).statusCode).toBe(201);
   });
 
-  it("waits for the user on each pair the Jev was not sure about", async () => {
+  it("waits for the user on each pair the assessor was not sure about", async () => {
     const { id, constraintId, runnerId, cacheId } = await processInStageB();
     await closeBlockPoints(id);
     await choose(id, { optionId: runnerId, discards: [{ optionId: cacheId, reason: "Cache instável." }] });

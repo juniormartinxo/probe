@@ -7,6 +7,7 @@ import {
   retryConflictAssessment,
   reviseConstraintForConflict,
   type AssessmentChoice,
+  type AssessorId,
   type ConflictAssessment,
   type ConflictCheck,
   type ConflictingAnswer,
@@ -16,6 +17,7 @@ import {
   type ProcessDetail,
   undecidedConflictStatuses,
 } from "@/api";
+import { assessorName } from "@/assessor";
 import { AttemptList } from "@/components/attempt-list";
 import { ConstraintRevisionForm } from "@/components/constraints-and-preferences";
 import { NewAttempt } from "@/components/new-attempt";
@@ -37,7 +39,7 @@ const conflictText: Record<AssessmentChoice, string> = {
 const errorText: Record<string, string> = {
   conflict_decided: "Este par já foi decidido; a resposta pode ter mudado.",
   unknown_assessment: "Há uma Avaliação mais recente do que a que você viu. Confira-a antes de decidir.",
-  conflict_assessed: "O Jev já avaliou estes pares.",
+  conflict_assessed: "O avaliador já julgou estes pares.",
   pendency_resolved: "Esta Pendência já foi resolvida.",
   resolution_question_generated: "A IA já formulou a pergunta.",
 };
@@ -65,7 +67,7 @@ function useAction(onChange: () => void) {
   return { saving, error, act };
 }
 
-// Respostas confirmadas que podem não valer ao mesmo tempo: o Jev avalia cada par; quem decide é o
+// Respostas confirmadas que podem não valer ao mesmo tempo: o avaliador julga cada par; quem decide é o
 // usuário. Uma Pendência de conflito bloqueia só a Confirmação das Etapas em que as respostas estão
 // (e das seguintes); o resto da coleta segue.
 export function Conflicts({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
@@ -77,7 +79,7 @@ export function Conflicts({ process, onChange }: { process: ProcessDetail; onCha
       id={anchors.conflicts}
       attention
       title="Respostas em conflito"
-      description="O Jev avalia se respostas confirmadas podem valer ao mesmo tempo; quem decide é você. Enquanto houver conflito, a Confirmação da Etapa espera; você pode seguir respondendo as outras Perguntas."
+      description="O avaliador julga se respostas confirmadas podem valer ao mesmo tempo; quem decide é você. Enquanto houver conflito, a Confirmação da Etapa espera; você pode seguir respondendo as outras Perguntas."
     >
       {checks.map((check) => (
         <UndecidedCheck key={check.id} processId={process.id} check={check} onChange={onChange} />
@@ -110,13 +112,15 @@ const AnswerPair = ({ answers: [one, other] }: { answers: [ConflictingAnswer, Co
   </ul>
 );
 
-const VerdictLine = ({ verdict }: { verdict: ConflictVerdict }) => <JudgmentLine {...verdict} texts={conflictText} yesIs="bad" />;
-
-const FailureLine = ({ assessment }: { assessment: ConflictAssessment }) => (
-  <FailedJudgment failureReason={assessment.failureReason} message={assessment.message} fallback="A Avaliação de conflito falhou." />
+const VerdictLine = ({ assessor, verdict }: { assessor: AssessorId; verdict: ConflictVerdict }) => (
+  <JudgmentLine assessor={assessor} {...verdict} texts={conflictText} yesIs="bad" />
 );
 
-// Uma verificação à espera: o Jev não avaliou, falhou ou não teve certeza em algum par.
+const FailureLine = ({ assessment }: { assessment: ConflictAssessment }) => (
+  <FailedJudgment assessment={assessment} />
+);
+
+// Uma verificação à espera: o avaliador não avaliou, falhou ou não teve certeza em algum par.
 function UndecidedCheck({ processId, check, onChange }: { processId: string; check: ConflictCheck; onChange: () => void }) {
   const { saving, error, act } = useAction(onChange);
   const latest = check.assessments.at(-1) ?? null;
@@ -132,7 +136,7 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
     <div className="border-signal-line flex flex-col gap-4 border-t pt-5">
       {check.status === "not_assessed" && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p>O Jev ainda não avaliou se as respostas recém-confirmadas conflitam com as outras.</p>
+          <p>O avaliador ainda não julgou se as respostas recém-confirmadas conflitam com as outras.</p>
           <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
             {saving ? "Avaliando…" : "Avaliar conflito"}
           </Button>
@@ -143,7 +147,7 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
           <FailureLine assessment={latest} />
           <p>
             {pending.length === 1 ? "Um par de respostas ficou" : `${pending.length} pares de respostas ficaram`} sem Avaliação. Tente
-            de novo ou decida sem o Jev, par a par ou todos de uma vez como sem conflito; a decisão fica registrada.
+            de novo ou decida sem Avaliação, par a par ou todos de uma vez como sem conflito; a decisão fica registrada.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
@@ -160,9 +164,9 @@ function UndecidedCheck({ processId, check, onChange }: { processId: string; che
           {pending.map((pair) => (
             <li key={pair.id} className="flex flex-col gap-3">
               <AnswerPair answers={[pair.answer, pair.other]} />
-              {pair.verdict && <VerdictLine verdict={pair.verdict} />}
+              {pair.verdict && latest && <VerdictLine assessor={latest.assessor} verdict={pair.verdict} />}
               <p>
-                {pair.verdict ? "O Jev não tem certeza." : "Sem Avaliação do Jev."} Decida se estas respostas estão em conflito.
+                {pair.verdict && latest ? `O ${assessorName(latest.assessor)} não tem certeza.` : "Sem Avaliação."} Decida se estas respostas estão em conflito.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" disabled={saving} onClick={() => decide([pair.id], "open_pendency")}>
@@ -193,10 +197,12 @@ function ConflictPendency({ process, pendency, onChange }: { process: ProcessDet
     <div className="border-signal-line flex flex-col gap-4 border-t pt-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant="destructive">Pendência de conflito</Badge>
-        <span>{conflict.openedBy === "jev" ? "O Jev avaliou que as respostas são incompatíveis." : "Você abriu esta Pendência."}</span>
+        <span>{conflict.openedBy === "assessor"
+            ? `O ${assessorName(conflict.conflictAssessment.assessor)} julgou que as respostas são incompatíveis.`
+            : "Você abriu esta Pendência."}</span>
       </div>
       <AnswerPair answers={[conflict.answers[0], conflict.answers[1]]} />
-      {verdict ? <VerdictLine verdict={verdict} /> : <FailureLine assessment={conflict.conflictAssessment} />}
+      {verdict ? <VerdictLine assessor={conflict.conflictAssessment.assessor} verdict={verdict} /> : <FailureLine assessment={conflict.conflictAssessment} />}
       <ResolutionQuestionView processId={process.id} pendency={pendency} onChange={onChange} />
       <p className="max-w-[72ch]">
         Para resolver, corrija uma das respostas na Pergunta (uma Versão nova substitui esta Pendência), reveja uma Restrição ou

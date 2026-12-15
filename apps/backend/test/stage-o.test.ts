@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedOptions } from "../src/modules/ai/assistant.ts";
 import { FakeAssistant, completed } from "./support/fake-assistant.ts";
-import { FakeAssessor, optionOutcome, verdict } from "./support/fake-assessor.ts";
+import { ASSESSOR_MODEL, FakeAssessor, optionOutcome, verdict } from "./support/fake-assessor.ts";
 import { costConstraint, processApi } from "./support/process-api.ts";
 import { createTestApp, resetDatabase, waitFor, type TestApp } from "./support/test-app.ts";
 
@@ -236,7 +236,7 @@ async function processWithOption() {
   return { id, constraintId, optionId: added.json().option.id as string };
 }
 
-describe("The Jev, on each accepted Option against each Constraint in force", () => {
+describe("The assessor, on each accepted Option against each Constraint in force", () => {
   it("is asked once per pair, with the problem statement, when the Option is accepted", async () => {
     const { id, optionId, constraintId } = await processWithOption();
 
@@ -261,11 +261,11 @@ describe("The Jev, on each accepted Option against each Constraint in force", ()
           option: { id: optionId, statement: "Trocar o runner por um maior" },
           constraint: { id: constraintId, statement: costConstraint },
           status: "complies",
-          decidedBy: "jev",
+          decidedBy: "assessor",
           verdict: { choice: "no", confidence: 0.9, needsDecision: false },
         },
       ],
-      assessments: [{ status: "completed", jevModel: "jev-de-teste", requestedModel: "jev-de-teste" }],
+      assessments: [{ status: "completed", assessorModel: ASSESSOR_MODEL, requestedModel: ASSESSOR_MODEL }],
     });
     expect(await optionOf(id, optionId)).toMatchObject({ viability: "viable", violations: [] });
   });
@@ -278,10 +278,10 @@ describe("The Jev, on each accepted Option against each Constraint in force", ()
 
     expect(added.json().option).toMatchObject({
       viability: "inviable",
-      violations: [{ constraintId, statement: costConstraint, decidedBy: "jev" }],
+      violations: [{ constraintId, statement: costConstraint, decidedBy: "assessor" }],
     });
     const process = await api.getProcess(id);
-    expect(process.optionChecks[0].pairs[0]).toMatchObject({ status: "violates", decidedBy: "jev" });
+    expect(process.optionChecks[0].pairs[0]).toMatchObject({ status: "violates", decidedBy: "assessor" });
   });
 
   it("is not asked about suggestions nor without Constraints in force", async () => {
@@ -322,10 +322,10 @@ describe("The Jev, on each accepted Option against each Constraint in force", ()
     expect(again.json()).toEqual({ error: "option_pair_decided" });
   });
 
-  it("lets the user retry when the Jev fails, or decide without it", async () => {
+  it("lets the user retry when the assessor fails, or decide without it", async () => {
     const { id, optionId } = await (async () => {
       const stageO = await api.processInStageO();
-      assessor.willAssessOptions({ status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." });
+      assessor.willAssessOptions({ status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." });
       const added = await addOption(stageO.id, { statement: "Usar runners spot" });
       return { id: stageO.id, optionId: added.json().option.id as string };
     })();
@@ -350,7 +350,7 @@ describe("The Jev, on each accepted Option against each Constraint in force", ()
 
   it("has a failed pair decided by the user without an Assessment", async () => {
     const { id } = await api.processInStageO();
-    assessor.willAssessOptions({ status: "failed", reason: "jev_unavailable", message: "O Jev não respondeu em 60 s." });
+    assessor.willAssessOptions({ status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." });
     const optionId = (await addOption(id, { statement: "Usar runners spot" })).json().option.id;
     const [check] = (await api.getProcess(id)).optionChecks;
 
@@ -448,7 +448,7 @@ describe("Confirming Stage O", () => {
       impediments: [
         {
           option: { id: optionId, statement: "Contratar uma plataforma de CI de 2.000 reais por mês" },
-          violations: [{ constraintId, statement: costConstraint, decidedBy: "jev" }],
+          violations: [{ constraintId, statement: costConstraint, decidedBy: "assessor" }],
         },
       ],
     });

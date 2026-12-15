@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../../db/database.ts";
-import type { AssessmentChoice, Assessor, AssessorFailureReason, Verdict } from "../assessments/assessor.ts";
+import type { ActiveAssessor, AssessmentChoice, AssessorFailureReason, AssessorId, Verdict } from "../assessments/assessor.ts";
 import { decidesAlone, impactOutcomeColumns, judgedImpact } from "../assessments/impact-assessments.ts";
 import { PLAN_CONFIDENCE_THRESHOLD, PLAN_RUBRIC_REVISION } from "../assessments/plan-rubric.ts";
 import { choiceInForceOf, chosenOptionsOf, withChoiceCoverage } from "./chosen-options.ts";
@@ -19,7 +19,7 @@ export interface PlanElementText {
   recordedAt: Date;
 }
 
-// Avaliação de compatibilidade: o julgamento do Jev, bruto, sobre se o elemento é compatível com a
+// Avaliação de compatibilidade: o julgamento do avaliador, bruto, sobre se o elemento é compatível com a
 // Escolha que valia quando foi pedida. `needsDecision`: `no`, `insufficient` ou `yes` com confiança
 // abaixo do limite; quem decide se mantém o elemento é o usuário.
 export interface PlanAssessment {
@@ -27,9 +27,10 @@ export interface PlanAssessment {
   elementId: string;
   chosenOptionId: string;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
   // O modelo que respondeu; null quando a chamada falhou. Escolha, confiança e probabilidades também.
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -42,7 +43,7 @@ export interface PlanAssessment {
 
 // Em que pé está a compatibilidade do elemento que vale com a Escolha em vigor: sem elemento, sem
 // Avaliação, com Avaliações só de uma Escolha anterior (desatualizado), com a Avaliação falha ou
-// incerta à espera do usuário, compatível segundo o Jev, ou mantido pelo usuário.
+// incerta à espera do usuário, compatível segundo o avaliador, ou mantido pelo usuário.
 export type PlanCompatibilityStatus =
   | "not_recorded"
   | "not_assessed"
@@ -111,8 +112,9 @@ export async function executionPlanOf(db: Db, process: ProcessPoints): Promise<E
           elementId: row.elementId,
           chosenOptionId: row.chosenOptionId,
           status: row.status,
+          assessor: row.assessor,
           requestedModel: row.requestedModel,
-          jevModel: row.jevModel,
+          assessorModel: row.assessorModel,
           rubricRevision: row.rubricRevision,
           choice: row.choice,
           confidence: row.confidence,
@@ -193,14 +195,14 @@ export interface PlanDecision {
 }
 
 export interface ExecutionPlan {
-  // Registra (ou reescreve) um elemento da Etapa E até a Finalização, e pede ao Jev a
+  // Registra (ou reescreve) um elemento da Etapa E até a Finalização, e pede ao avaliador a
   // Avaliação de compatibilidade dele com a Escolha em vigor.
   record(
     processId: string,
     key: string,
     text: string,
   ): Promise<{ ok: true; executionPlan: ExecutionPlanElement[] } | { ok: false; error: PlanError }>;
-  // Pede ao Jev a Avaliação de cada elemento sem uma que valha sobre a Escolha em vigor: nenhuma, falha
+  // Pede ao avaliador a Avaliação de cada elemento sem uma que valha sobre a Escolha em vigor: nenhuma, falha
   // ou de uma Escolha anterior.
   assessOpen(processId: string): Promise<{ ok: true; executionPlan: ExecutionPlanElement[] } | { ok: false; error: Exclude<PlanError, "plan_element_not_found"> }>;
   // Mantém o elemento sobre a Avaliação mais recente, incompatível, incerta ou falha.
@@ -215,8 +217,8 @@ export interface ExecutionPlan {
 // Finalização: é a Revisão final (ADR 0009).
 const lockStageE = (trx: Db, processId: string) => lockOpenProcessFrom(trx, processId, EXECUTION_STAGE);
 
-export function executionPlan({ db, assessor, log }: { db: Db; assessor: Assessor; log: FastifyBaseLogger }): ExecutionPlan {
-  // Chama o Jev fora da transação (o Processo não fica travado enquanto ele responde) e grava a
+export function executionPlan({ db, activeAssessor, log }: { db: Db; activeAssessor: ActiveAssessor; log: FastifyBaseLogger }): ExecutionPlan {
+  // Chama o avaliador fora da transação (o Processo não fica travado enquanto ele responde) e grava a
   // Avaliação de cada elemento, concluída ou falha, sobre a Escolha em vigor. Uma resposta que chega
   // depois de o elemento ser reescrito ou decidido, de a Escolha mudar ou de o Processo ser finalizado
   // não é gravada: ela julgou um estado que já não vale.
@@ -224,6 +226,7 @@ export function executionPlan({ db, assessor, log }: { db: Db; assessor: Assesso
     const chosen = await choiceInForceOf(db, processId);
     if (!chosen) return;
     const problemStatement = await confirmedStatementOf(db, processId);
+    const assessor = await activeAssessor();
     for (const { key, name, description, current } of elements) {
       const outcome = await judgedImpact(() =>
         assessor.assessPlan({ problemStatement, chosenOption: chosen.choice, element: { key, name, description, text: current!.text } }),
@@ -241,7 +244,7 @@ export function executionPlan({ db, assessor, log }: { db: Db; assessor: Assesso
             elementId: current!.id,
             chosenOptionId: chosen.id,
             rubricRevision: PLAN_RUBRIC_REVISION,
-            ...impactOutcomeColumns(outcome, assessor.model),
+            ...impactOutcomeColumns(outcome, assessor),
           })
           .execute();
       });
@@ -305,7 +308,7 @@ export function executionPlan({ db, assessor, log }: { db: Db; assessor: Assesso
         if (!assessment) return { ok: false, error: "assessment_required" } as const;
         // A decisão vale sobre a Avaliação que o usuário viu, e a mais recente.
         if (assessment.id !== planAssessmentId) return { ok: false, error: "unknown_assessment" } as const;
-        // Contra o Jev, ou sem certeza dele, a decisão continua do usuário, desde que ele diga por quê.
+        // Contra o avaliador, ou sem certeza dele, a decisão continua do usuário, desde que ele diga por quê.
         if (status === "awaiting_decision" && justification === null) return { ok: false, error: "justification_required" } as const;
         await trx.insertInto("planDecisions").values({ planAssessmentId, justification }).execute();
         return { ok: true, executionPlan: await executionPlanOf(trx, locked.process) } as const;

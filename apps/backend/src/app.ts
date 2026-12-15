@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { Db } from "./db/database.ts";
 import { AiRequestRunner } from "./modules/ai/ai-requests.ts";
 import type { Assistant } from "./modules/ai/assistant.ts";
-import type { Assessor } from "./modules/assessments/assessor.ts";
+import type { Assessor, AssessorId } from "./modules/assessments/assessor.ts";
 import { stageAssessments } from "./modules/assessments/stage-assessments.ts";
 import { answers } from "./modules/process/answers.ts";
 import { blocks } from "./modules/process/blocks.ts";
@@ -23,6 +23,7 @@ import { processRoutes } from "./modules/process/routes.ts";
 import { stageConfirmations } from "./modules/process/stage-confirmations.ts";
 import { stagePointCoverage } from "./modules/process/stage-point-coverage.ts";
 import { syntheses } from "./modules/process/syntheses.ts";
+import { assessorSettings } from "./modules/settings/assessor-settings.ts";
 import { modelCatalogs } from "./modules/settings/model-catalogs.ts";
 import { settingsRoutes } from "./modules/settings/routes.ts";
 import { settings as settingsModule } from "./modules/settings/settings.ts";
@@ -30,17 +31,19 @@ import { settings as settingsModule } from "./modules/settings/settings.ts";
 export interface AppDependencies {
   db: Db;
   assistant: Assistant;
-  assessor: Assessor;
+  assessors: Record<AssessorId, Assessor>;
   // Modelo usado nas novas solicitações à IA enquanto o usuário não escolhe outro.
   defaultAiModel: string;
 }
 
-export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDependencies, options: { logger?: boolean } = {}): FastifyInstance {
+export function buildApp({ db, assistant, assessors, defaultAiModel }: AppDependencies, options: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const runner = new AiRequestRunner(db, app.log);
   const settings = settingsModule({ db, assistant, defaultAiModel });
-  const constraintReassessments = constraintReassessmentsModule({ db, assessor, log: app.log });
-  const optionsOfProcess = optionsModule({ db, assistant, assessor, runner, settings, log: app.log });
+  const assessor = assessorSettings({ db, assessors });
+  const activeAssessor = assessor.active;
+  const constraintReassessments = constraintReassessmentsModule({ db, activeAssessor, log: app.log });
+  const optionsOfProcess = optionsModule({ db, assistant, activeAssessor, runner, settings, log: app.log });
   // Uma Revisão de Restrição tem o impacto avaliado sobre as Confirmações de Etapa que a sustentavam, e
   // a Restrição que entra em vigor, avaliada contra as Opções aceitas.
   const afterConstraintRevision = async (processId: string) => {
@@ -49,7 +52,7 @@ export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDepende
   };
   const conflicts = conflictsModule({
     db,
-    assessor,
+    activeAssessor,
     assistant,
     runner,
     settings,
@@ -60,7 +63,7 @@ export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDepende
   const afterConfirm = (processId: string, answerVersionIds: string[]) => conflicts.assessConfirmed(processId, answerVersionIds);
   const reassessments = reassessmentsModule({
     db,
-    assessor,
+    activeAssessor,
     log: app.log,
     afterConfirm,
     afterRevisionHeld: (processId) => constraintReassessments.assessOpen(processId),
@@ -82,7 +85,7 @@ export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDepende
           syntheses: syntheses({ db, assistant, runner, settings, afterConfirm }),
           pendencies: pendencies({ db }),
           stagePointCoverage: stagePointCoverage({ db }),
-          stageAssessments: stageAssessments({ db, assessor }),
+          stageAssessments: stageAssessments({ db, activeAssessor }),
           stageConfirmations: stageConfirmations({ db }),
           constraintsAndPreferences: constraintsAndPreferences({ db, afterConstraintRevision }),
           reassessments,
@@ -92,13 +95,13 @@ export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDepende
           comparisonMatrix: comparisonMatrix({ db }),
           recommendations: recommendations({ db, assistant, runner, settings }),
           chosenOptions: chosenOptions({ db }),
-          executionPlan: executionPlan({ db, assessor, log: app.log }),
+          executionPlan: executionPlan({ db, activeAssessor, log: app.log }),
           finalization: finalization({ db }),
           reconsiderations: reconsiderations({ db }),
           spinoffs: spinoffs({ db }),
         }),
       );
-      await api.register(settingsRoutes({ settings, modelCatalogs: modelCatalogs({ db, assistant }) }));
+      await api.register(settingsRoutes({ settings, assessor, modelCatalogs: modelCatalogs({ db, assistant }) }));
     },
     { prefix: "/api" },
   );

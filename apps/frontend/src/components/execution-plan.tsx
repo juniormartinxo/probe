@@ -9,9 +9,9 @@ import {
   type PlanAssessment,
   type ProcessDetail,
 } from "@/api";
+import { assessmentProblem, assessorName } from "@/assessor";
 import { DistributionBar } from "@/components/distribution-bar";
 import { StepSection } from "@/components/section";
-import { failureText } from "@/components/stage-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,7 @@ const choiceText: Record<AssessmentChoice, string> = {
 const errorText: Record<string, string> = {
   stage_not_current: "O Processo ainda não chegou à Etapa E.",
   unknown_assessment: "Há uma Avaliação mais recente do que a que você viu. Confira-a antes de decidir.",
-  justification_required: "Diga por que mantém o elemento contra a Avaliação do Jev.",
+  justification_required: "Diga por que mantém o elemento contra a Avaliação.",
   plan_element_decided: "Este elemento já está decidido.",
   assessment_required: "Este elemento não tem Avaliação sobre a Escolha em vigor (ela pode ter mudado em outra aba). Peça uma nova.",
   plan_element_not_recorded: "Escreva o elemento antes de decidir sobre ele.",
@@ -59,7 +59,7 @@ function useAction(onChange: () => void) {
 }
 
 // Plano de execução (Etapa E): o primeiro passo concreto, como reconhecer sucesso e o plano B, que
-// você escreve. Cada elemento cobre o seu Ponto, e o Jev avalia se ele é compatível com a Escolha em
+// você escreve. Cada elemento cobre o seu Ponto, e o avaliador julga se ele é compatível com a Escolha em
 // vigor; a Avaliação informa, e quem decide é você.
 export function ExecutionPlan({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   if (process.currentStage !== "E") return null;
@@ -72,7 +72,7 @@ export function ExecutionPlan({ process, onChange }: { process: ProcessDetail; o
       description={
         <>
           Escreva o primeiro passo concreto, como você vai reconhecer que deu certo e o plano B; os três são obrigatórios para confirmar
-          a Etapa E. O Jev avalia se cada um é compatível com a Escolha{chosen ? ` (“${chosen.option.statement}”)` : ""}.
+          a Etapa E. O avaliador julga se cada um é compatível com a Escolha{chosen ? ` (“${chosen.option.statement}”)` : ""}.
         </>
       }
     >
@@ -169,7 +169,7 @@ function PlanElement({
   );
 }
 
-// A compatibilidade do elemento com a Escolha em vigor: o julgamento do Jev como veio, e a sua decisão
+// A compatibilidade do elemento com a Escolha em vigor: o julgamento do avaliador como veio, e a sua decisão
 // quando ele não confirma, não tem certeza ou falhou.
 function Compatibility({
   processId,
@@ -186,7 +186,7 @@ function Compatibility({
   const { saving, error, act } = useAction(onChange);
   const { status, assessment, decision } = element.compatibility;
 
-  const assess = () => act(() => assessExecutionPlan(processId), "Não foi possível pedir a Avaliação do Jev.");
+  const assess = () => act(() => assessExecutionPlan(processId), "Não foi possível pedir a Avaliação.");
   const keep = (planAssessmentId: string, withJustification: boolean) =>
     act(
       () => keepPlanElement(processId, element.key, { planAssessmentId, justification: withJustification ? justification : null }),
@@ -200,17 +200,17 @@ function Compatibility({
         <p className="flex flex-col gap-1">
           <span>
             <Badge>Mantido por você</Badge>
-            {assessment?.status === "failed" && <span className="text-muted-foreground"> · sem Avaliação do Jev</span>}
+            {assessment?.status === "failed" && <span className="text-muted-foreground"> · sem Avaliação do {assessorName(assessment.assessor)}</span>}
           </span>
           {decision?.justification && <span className="text-muted-foreground whitespace-pre-wrap">Justificativa: {decision.justification}</span>}
         </p>
       )}
       {assessment?.status === "completed" && <Verdict assessment={assessment} />}
-      {status === "not_assessed" && <p className="text-muted-foreground">Sem Avaliação do Jev.</p>}
+      {status === "not_assessed" && <p className="text-muted-foreground">Ainda sem Avaliação.</p>}
       {status === "outdated" && <p className="text-muted-foreground">A Escolha mudou depois da Avaliação deste elemento: peça uma nova.</p>}
       {status === "assessment_failed" && assessment && (
         <div className="flex flex-col gap-1">
-          <p className="font-semibold">{assessment.failureReason ? failureText[assessment.failureReason] : "A Avaliação falhou."}</p>
+          <p className="font-semibold">{assessmentProblem(assessment)}</p>
           {assessment.message && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{assessment.message}</p>}
           <p className="text-muted-foreground">Você pode tentar de novo ou manter o elemento sem Avaliação; isso fica registrado.</p>
         </div>
@@ -218,7 +218,7 @@ function Compatibility({
       {editable && (status === "not_assessed" || status === "outdated" || status === "assessment_failed") && (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={saving} onClick={assess}>
-            {saving ? "Avaliando…" : status === "assessment_failed" ? "Tentar de novo" : "Pedir Avaliação do Jev"}
+            {saving ? "Avaliando…" : status === "assessment_failed" ? "Tentar de novo" : "Pedir Avaliação"}
           </Button>
           {status === "assessment_failed" && assessment && (
             <Button size="sm" disabled={saving} onClick={() => keep(assessment.id, false)}>
@@ -236,7 +236,7 @@ function Compatibility({
           }}
         >
           <Label htmlFor={`plan-justification-${element.key}`}>
-            O Jev não confirma que este elemento é compatível com a Escolha. Reescreva-o ou mantenha-o, dizendo por quê (obrigatório).
+            O {assessorName(assessment.assessor)} não confirma que este elemento é compatível com a Escolha. Reescreva-o ou mantenha-o, dizendo por quê (obrigatório).
           </Label>
           <Textarea
             id={`plan-justification-${element.key}`}
@@ -262,10 +262,10 @@ function Verdict({ assessment }: { assessment: PlanAssessment }) {
   return (
     <div className="flex max-w-xl flex-col gap-2">
       <p>
-        Jev: <span className="font-semibold">{choiceText[assessment.choice!]}</span> · confiança {percent(assessment.confidence!)}
+        {assessorName(assessment.assessor)}: <span className="font-semibold">{choiceText[assessment.choice!]}</span> · confiança {percent(assessment.confidence!)}
         <span className="text-muted-foreground text-xs">
           {" "}
-          · modelo {assessment.jevModel} · {formatDate(assessment.createdAt)}
+          · modelo {assessment.assessorModel} · {formatDate(assessment.createdAt)}
         </span>
       </p>
       <DistributionBar probabilities={assessment.probabilities!} yesIs="good" />

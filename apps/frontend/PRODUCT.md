@@ -17,18 +17,18 @@ O PROBE conduz uma decisão pelas cinco etapas do framework (Problema, Restriç�
 
 ## Positioning
 
-O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev julga com probabilidades e confiança, e só o usuário confirma. Nenhuma sugestão vira fato sozinha.
+O método é garantido pela aplicação, não por um prompt. A IA sugere, o avaliador julga com probabilidades e confiança, e só o usuário confirma. Nenhuma sugestão vira fato sozinha.
 
 ## Operating Context
 
 - Roda localmente: React + Vite no navegador, backend e PostgreSQL no Docker, executor no host que chama as CLIs de IA, com a conta autenticada em cada uma.
 - Chamadas à IA levam de segundos a minutos; a tela é recarregada enquanto uma tentativa está em andamento.
-- Na página de Configuração, o usuário escolhe a CLI que atende as próximas chamadas e o modelo de cada uma, numa lista que ele sincroniza com as CLIs.
+- Na página de Configuração, o usuário escolhe a CLI que atende as próximas chamadas e o modelo de cada uma, numa lista que ele sincroniza com as CLIs. Também marca o avaliador ativo, entre os que têm credencial.
 - O resultado sai em Markdown e PDF.
 
 ## Capabilities and Constraints
 
-- Três vozes sempre distinguíveis: a IA (sugestão), o Jev (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
+- Três vozes sempre distinguíveis: a IA (sugestão), o avaliador (avaliação: sim, não, informação insuficiente, e a confiança) e o usuário (o que vale).
 - Estados que precisam ser achados rápido: Etapa atual, Pontos abertos, Pendências (informação desconhecida, reavaliação, conflito), Opção inviável e o que bloqueia a Confirmação.
 - Confiança abaixo de 0,7 nunca decide sozinha.
 - Nenhuma CLI é chamada só por abrir uma página. Toda chamada parte de um ato do usuário. O teste de conexão avisa que é pago; a sincronização de modelos, que não é.
@@ -52,7 +52,7 @@ O método é garantido pela aplicação, não por um prompt. A IA sugere, o Jev 
 ## Product Principles
 
 1. O próximo passo e o que o bloqueia aparecem antes do histórico.
-2. Dá para ver sempre quem disse o quê: IA, Jev ou usuário.
+2. Dá para ver sempre quem disse o quê: IA, avaliador ou usuário.
 3. Incerteza é mostrada, não escondida.
 4. O registro é o produto: o relatório merece o mesmo cuidado que o fluxo.
 

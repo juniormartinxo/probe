@@ -18,6 +18,7 @@ import {
   type OptionViability,
   type ProcessDetail,
 } from "@/api";
+import { assessorName } from "@/assessor";
 import { AttemptList } from "@/components/attempt-list";
 import { ConstraintRevisionForm } from "@/components/constraints-and-preferences";
 import { KeepWords } from "@/components/keep-words";
@@ -51,7 +52,7 @@ const errorText: Record<string, string> = {
   option_discarded: "Esta Opção já foi descartada.",
   option_pair_decided: "Este par já foi decidido.",
   unknown_assessment: "Há uma Avaliação mais recente do que a que você viu. Confira-a antes de decidir.",
-  option_check_assessed: "O Jev já avaliou estes pares.",
+  option_check_assessed: "O avaliador já julgou estes pares.",
   option_proposal_already_requested: "Já há uma proposta de Opções em andamento.",
 };
 
@@ -77,7 +78,7 @@ function useAction(onChange: () => void) {
 }
 
 // Opções da Etapa O: a IA propõe, identificadas como sugestão; você aceita (como vieram ou editadas),
-// descarta ou acrescenta as suas. O Jev avalia cada Opção aceita contra cada Restrição em vigor, e a
+// descarta ou acrescenta as suas. O avaliador julga cada Opção aceita contra cada Restrição em vigor, e a
 // que viola uma Restrição fica inviável, por melhor que seja no resto. Depois da Etapa O, só leitura.
 export function Options({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   const editable = process.status === "open" && process.currentStage === "O";
@@ -222,13 +223,13 @@ function AcceptedOption({
         <ul className="text-destructive">
           {option.violations.map((violation) => (
             <li key={violation.constraintId}>
-              Viola a Restrição “{violation.statement}” ({violation.decidedBy === "jev" ? "segundo o Jev" : "segundo você"}).
+              Viola a Restrição “{violation.statement}” ({violation.decidedBy === "assessor" ? "segundo a Avaliação" : "segundo você"}).
             </li>
           ))}
         </ul>
       )}
       {option.viability === "undecided" && (
-        <p className="text-muted-foreground text-xs">O Jev ainda avalia, ou espera a sua decisão abaixo, se ela cumpre as Restrições.</p>
+        <p className="text-muted-foreground text-xs">O avaliador ainda julga, ou espera a sua decisão abaixo, se ela cumpre as Restrições.</p>
       )}
       {error && <p className="text-destructive text-xs">{error}</p>}
     </li>
@@ -317,7 +318,7 @@ function SuggestedOption({
   );
 }
 
-// Uma verificação à espera: o Jev não avaliou, falhou ou não teve certeza em algum par Opção × Restrição.
+// Uma verificação à espera: o avaliador não avaliou, falhou ou não teve certeza em algum par Opção × Restrição.
 function UndecidedCheck({
   processId,
   check,
@@ -337,13 +338,13 @@ function UndecidedCheck({
       () => decideOptions(processId, check.id, { optionAssessmentId: latest!.id, pairIds, decision }),
       "Não foi possível registrar a sua decisão; tente de novo.",
     );
-  const retry = () => act(() => retryOptionAssessment(processId, check.id), "Não foi possível pedir a Avaliação ao Jev.");
+  const retry = () => act(() => retryOptionAssessment(processId, check.id), "Não foi possível pedir a Avaliação.");
 
   return (
     <Callout tone="waiting">
       {check.status === "not_assessed" && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p>O Jev ainda não avaliou se as Opções aceitas cumprem as Restrições.</p>
+          <p>O avaliador ainda não julgou se as Opções aceitas cumprem as Restrições.</p>
           {editable && (
             <Button variant="outline" size="sm" disabled={saving} onClick={retry}>
               {saving ? "Avaliando…" : "Avaliar"}
@@ -353,9 +354,9 @@ function UndecidedCheck({
       )}
       {check.status === "assessment_failed" && latest && (
         <div className="flex flex-col gap-2">
-          <FailedJudgment failureReason={latest.failureReason} message={latest.message} fallback="A Avaliação das Opções falhou." />
+          <FailedJudgment assessment={latest} />
           <p className="text-muted-foreground text-xs">
-            Tente de novo ou decida sem o Jev, par a par; a decisão fica registrada.
+            Tente de novo ou decida sem Avaliação, par a par; a decisão fica registrada.
           </p>
           {editable && (
             <div>
@@ -373,9 +374,9 @@ function UndecidedCheck({
               <p className="font-semibold">
                 Opção “{pair.option.statement}” × Restrição “{pair.constraint.statement}”
               </p>
-              {pair.verdict && <JudgmentLine {...pair.verdict} texts={violationText} yesIs="bad" />}
+              {pair.verdict && <JudgmentLine assessor={latest.assessor} {...pair.verdict} texts={violationText} yesIs="bad" />}
               <p>
-                {pair.verdict ? "O Jev não tem certeza." : "Sem Avaliação do Jev."} Decida se a Opção viola a Restrição.
+                {pair.verdict ? `O ${assessorName(latest.assessor)} não tem certeza.` : "Sem Avaliação."} Decida se a Opção viola a Restrição.
               </p>
               {editable && (
                 <div className="flex flex-wrap gap-2">
@@ -406,7 +407,7 @@ function MissingPairs({ processId, onChange }: { processId: string; onChange: ()
         variant="outline"
         size="sm"
         disabled={saving}
-        onClick={() => act(() => assessMissingOptionPairs(processId), "Não foi possível pedir a Avaliação ao Jev.")}
+        onClick={() => act(() => assessMissingOptionPairs(processId), "Não foi possível pedir a Avaliação.")}
       >
         {saving ? "Avaliando…" : "Avaliar as Opções"}
       </Button>

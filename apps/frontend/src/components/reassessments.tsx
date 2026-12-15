@@ -9,6 +9,7 @@ import {
   synthesisInForce,
   type AssessmentChoice,
   type AssessorFailureReason,
+  type AssessorId,
   type ConstraintReassessment,
   type DependentConfirmation,
   type ImpactAssessment,
@@ -17,9 +18,9 @@ import {
   type ReassessmentStatus,
   type Stage,
 } from "@/api";
+import { assessmentProblem, assessorName } from "@/assessor";
 import { DistributionBar } from "@/components/distribution-bar";
 import { StepSection } from "@/components/section";
-import { failureText } from "@/components/stage-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,7 +38,7 @@ const errorText: Record<string, string> = {
   reassessment_not_found: "Esta revisão já não está aberta; a resposta pode ter mudado de novo.",
   reassessment_decided: "Esta revisão já tem uma Pendência aberta.",
   unknown_assessment: "Há uma Avaliação mais recente do que a que você viu. Confira-a antes de decidir.",
-  impact_assessed: "O Jev já avaliou o impacto.",
+  impact_assessed: "O avaliador já julgou o impacto.",
   pendency_resolved: "Esta Pendência já foi resolvida.",
 };
 
@@ -50,7 +51,7 @@ export function confirmationName(confirmation: DependentConfirmation): string {
 }
 
 // O que precisa ser revisto e por quê: cada Confirmação que dependia de uma resposta que mudou, ou de
-// uma Restrição que foi revista, com a mudança e a Avaliação de impacto do Jev. O que não foi afetado
+// uma Restrição que foi revista, com a mudança e a Avaliação de impacto. O que não foi afetado
 // continua valendo, e o usuário segue respondendo as outras Perguntas.
 export function Reassessments({ process, onChange }: { process: ProcessDetail; onChange: () => void }) {
   if (process.reassessments.length === 0 && process.constraintReassessments.length === 0) return null;
@@ -59,7 +60,7 @@ export function Reassessments({ process, onChange }: { process: ProcessDetail; o
       id={anchors.reassessments}
       attention
       title="O que precisa ser revisto"
-      description="Uma resposta mudou, ou uma Restrição foi revista, depois de sustentar uma Confirmação. O Jev avalia se a mudança a afeta; quem decide é você. O resto continua valendo, e você pode seguir respondendo as outras Perguntas."
+      description="Uma resposta mudou, ou uma Restrição foi revista, depois de sustentar uma Confirmação. O avaliador julga se a mudança a afeta; quem decide é você. O resto continua valendo, e você pode seguir respondendo as outras Perguntas."
     >
       <ul className="flex flex-col gap-6">
         {process.reassessments.map((reassessment) => (
@@ -150,8 +151,8 @@ function ConstraintReassessmentItem({
   );
 }
 
-// Uma Confirmação em revisão: a mudança, a Avaliação de impacto do Jev e o que o usuário faz em cada
-// estado (pedir a Avaliação, decidir sem o Jev ou com ele incerto, reconfirmar).
+// Uma Confirmação em revisão: a mudança, a Avaliação de impacto e o que o usuário faz em cada
+// estado (pedir a Avaliação, decidir sem o avaliador ou com ele incerto, reconfirmar).
 function ImpactReview({
   process,
   confirmation,
@@ -224,7 +225,7 @@ function ImpactReview({
 
       {status === "not_assessed" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p>O Jev ainda não avaliou o impacto desta mudança.</p>
+          <p>O avaliador ainda não julgou o impacto desta mudança.</p>
           <Button variant="outline" size="sm" disabled={saving} onClick={assess}>
             {saving ? "Avaliando…" : "Avaliar impacto"}
           </Button>
@@ -234,8 +235,8 @@ function ImpactReview({
         <div className="flex flex-col gap-3">
           <p>
             {status === "assessment_failed"
-              ? "Você pode tentar de novo ou decidir sem o Jev; a decisão fica registrada."
-              : "O Jev não tem certeza. Decida se a mudança pede revisão desta Confirmação."}
+              ? "Você pode tentar de novo ou decidir sem Avaliação; a decisão fica registrada."
+              : "O avaliador não tem certeza. Decida se a mudança pede revisão desta Confirmação."}
           </p>
           <div className="flex flex-wrap gap-2">
             {status === "assessment_failed" && (
@@ -256,7 +257,7 @@ function ImpactReview({
         <Reconfirmation
           processId={process.id}
           pendencyId={pendency.id}
-          openedBy={pendency.reassessment?.openedBy ?? "jev"}
+          openedBy={pendency.reassessment?.openedBy ?? "assessor"}
           synthesis={synthesis}
           stage={confirmation.stage}
           correctable={correctable}
@@ -269,15 +270,17 @@ function ImpactReview({
   );
 }
 
-// Um julgamento do Jev como veio: a escolha, nos termos da Avaliação, a confiança e as probabilidades.
+// Um julgamento do avaliador como veio: a escolha, nos termos da Avaliação, a confiança e as probabilidades.
 // `yesIs` diz se o "sim" desta Avaliação é boa ou má notícia.
 export function JudgmentLine({
+  assessor,
   choice,
   confidence,
   probabilities,
   texts,
   yesIs,
 }: {
+  assessor: AssessorId;
   choice: AssessmentChoice;
   confidence: number;
   probabilities: Record<AssessmentChoice, number>;
@@ -287,26 +290,23 @@ export function JudgmentLine({
   return (
     <div className="flex max-w-xl flex-col gap-2 text-sm">
       <p>
-        Jev: <span className="font-semibold">{texts[choice]}</span> · confiança {percent(confidence)}
+        {assessorName(assessor)}: <span className="font-semibold">{texts[choice]}</span> · confiança {percent(confidence)}
       </p>
       <DistributionBar probabilities={probabilities} yesIs={yesIs} />
     </div>
   );
 }
 
-// Uma Avaliação do Jev que falhou: o motivo e a mensagem.
+// Uma Avaliação que falhou: o motivo e a mensagem.
 export function FailedJudgment({
-  failureReason,
-  message,
-  fallback,
+  assessment,
 }: {
-  failureReason: AssessorFailureReason | null;
-  message: string | null;
-  fallback: string;
+  assessment: { assessor: AssessorId; failureReason: AssessorFailureReason | null; message: string | null };
 }) {
+  const { message } = assessment;
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <span className="font-semibold">{failureReason ? failureText[failureReason] : fallback}</span>
+      <span className="font-semibold">{assessmentProblem(assessment)}</span>
       {message && <span className="text-muted-foreground text-xs whitespace-pre-wrap">{message}</span>}
     </div>
   );
@@ -315,10 +315,11 @@ export function FailedJudgment({
 // A Avaliação de impacto como veio, ou a falha.
 export function ImpactLine({ assessment }: { assessment: ImpactAssessment }) {
   if (assessment.status === "failed") {
-    return <FailedJudgment failureReason={assessment.failureReason} message={assessment.message} fallback="A Avaliação de impacto falhou." />;
+    return <FailedJudgment assessment={assessment} />;
   }
   return (
     <JudgmentLine
+      assessor={assessment.assessor}
       choice={assessment.choice!}
       confidence={assessment.confidence!}
       probabilities={assessment.probabilities!}
@@ -342,7 +343,7 @@ function Reconfirmation({
 }: {
   processId: string;
   pendencyId: string;
-  openedBy: "jev" | "user";
+  openedBy: "assessor" | "user";
   // O texto da síntese que vale; null quando a Confirmação é a da Etapa.
   synthesis: string | null;
   stage: Stage;
@@ -355,7 +356,7 @@ function Reconfirmation({
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-[72ch]">
-        {openedBy === "jev" ? "O Jev avaliou que a mudança afeta esta Confirmação." : "Você abriu esta Pendência."} Ela bloqueia a
+        {openedBy === "assessor" ? "O avaliador julgou que a mudança afeta esta Confirmação." : "Você abriu esta Pendência."} Ela bloqueia a
         Confirmação da Etapa {stage} e das seguintes até você resolvê-la:{" "}
         {correctable
           ? "reconfirme com a resposta nova ou corrija a resposta na Pergunta (uma Versão nova substitui esta Pendência)."

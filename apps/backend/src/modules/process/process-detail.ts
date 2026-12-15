@@ -50,7 +50,7 @@ export async function processDetailOf(db: Db, id: string) {
     // As Opções da Etapa O, inclusive as descartadas, e as propostas pedidas à IA.
     options: await optionsOf(db, process),
     optionProposals: await optionProposalsOf(db, id),
-    // As verificações de viabilidade, com os pares Opção × Restrição e as Avaliações do Jev.
+    // As verificações de viabilidade, com os pares Opção × Restrição e as Avaliações.
     optionChecks: await optionChecksOf(db, id),
     // Na Etapa B: a matriz qualitativa, as Recomendações da IA e as Escolhas (a última vale).
     comparisonMatrix: await comparisonMatrixOf(db, process),

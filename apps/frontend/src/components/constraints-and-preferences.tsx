@@ -280,7 +280,7 @@ export function ConstraintRevisionForm({
       <summary className="font-semibold">Rever uma Restrição</summary>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
         <p className="text-muted-foreground">
-          As Confirmações de Etapa que já valiam com a Restrição passam pela Avaliação de impacto do Jev, e você revê as afetadas.
+          As Confirmações de Etapa que já valiam com a Restrição passam pela Avaliação de impacto, e você revê as afetadas.
         </p>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-constraint`}>Restrição a retirar (fica no histórico)</Label>

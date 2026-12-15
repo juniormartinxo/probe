@@ -215,7 +215,7 @@ function confirmationRefFrom(value: unknown): ConfirmationRef | undefined {
   return undefined;
 }
 
-// A decisão do usuário sobre o impacto, quando o Jev não teve certeza ou não respondeu.
+// A decisão do usuário sobre o impacto, quando o avaliador não teve certeza ou não respondeu.
 function impactDecisionFrom(body: unknown): Omit<ImpactDecision, "answerVersionId"> | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const { confirmation, impactAssessmentId, decision } = body as Record<string, unknown>;
@@ -234,7 +234,7 @@ function correctedSynthesisFrom(body: unknown): { ok: true; synthesis: string | 
   return typeof synthesis === "string" && synthesis.trim() !== "" ? { ok: true, synthesis } : { ok: false };
 }
 
-// A decisão do usuário sobre pares de conflito em que o Jev não teve certeza ou não respondeu.
+// A decisão do usuário sobre pares de conflito em que o avaliador não teve certeza ou não respondeu.
 function conflictDecisionFrom(body: unknown): ConflictDecision | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const { conflictAssessmentId, pairIds, decision } = body as Record<string, unknown>;
@@ -246,7 +246,7 @@ function conflictDecisionFrom(body: unknown): ConflictDecision | undefined {
   return { conflictAssessmentId, pairIds, decision };
 }
 
-// A decisão do usuário sobre pares Opção × Restrição em que o Jev não teve certeza ou não respondeu.
+// A decisão do usuário sobre pares Opção × Restrição em que o avaliador não teve certeza ou não respondeu.
 function optionDecisionFrom(body: unknown): OptionDecision | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const { optionAssessmentId, pairIds, decision } = body as Record<string, unknown>;
@@ -862,7 +862,7 @@ export const processRoutes =
     });
 
     // Pares de Opções aceitas e Restrições em vigor que ficaram sem verificação (ela se perdeu): forma-os
-    // e pede a Avaliação ao Jev.
+    // e pede a Avaliação ao avaliador.
     app.post<{ Params: { id: string } }>("/processes/:id/option-checks", async (request, reply) => {
       const { id } = request.params;
       const process = uuidPattern.test(id) ? await findProcess(db, id) : undefined;
@@ -939,7 +939,7 @@ export const processRoutes =
     });
 
     // Elementos sem uma Avaliação de compatibilidade que valha sobre a Escolha em vigor (nenhuma, falha
-    // ou de uma Escolha anterior): pede ao Jev.
+    // ou de uma Escolha anterior): pede ao avaliador.
     app.post<{ Params: { id: string } }>("/processes/:id/execution-plan/assessments", async (request, reply) => {
       const { id } = request.params;
       if (!uuidPattern.test(id)) return reply.code(404).send({ error: "process_not_found" });
@@ -1002,7 +1002,7 @@ export const processRoutes =
       return { finalization: result.finalization };
     });
 
-    // O relatório congelado em Markdown ou PDF: só lê a Finalização gravada, sem chamar a IA nem o Jev.
+    // O relatório congelado em Markdown ou PDF: só lê a Finalização gravada, sem chamar a IA nem o avaliador.
     // Uma falha ao gerar o arquivo não muda nada, e o arquivo pode ser pedido de novo.
     for (const { extension, contentType, render } of reportExports) {
       app.get<{ Params: { id: string } }>(`/processes/:id/report.${extension}`, async (request, reply) => {

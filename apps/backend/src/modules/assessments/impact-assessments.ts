@@ -1,11 +1,14 @@
 import type { Db } from "../../db/database.ts";
 import type { Stage } from "../process/stage.ts";
 import {
-  assessmentChoices,
-  failureOnThrow,
   type AssessmentChoice,
+  assessmentChoices,
+  type Assessor,
+  assessorColumns,
   type AssessorFailureReason,
+  type AssessorId,
   type AssessorOutcome,
+  failureOnThrow,
   type Verdict,
 } from "./assessor.ts";
 import { IMPACT_CONFIDENCE_THRESHOLD } from "./impact-rubric.ts";
@@ -28,22 +31,23 @@ export const confirmationColumnsOf = (ref: ConfirmationRef): { blockId: string |
 export const confirmationRefOf = ({ blockId, stage }: { blockId: string | null; stage: Stage | null }): ConfirmationRef =>
   blockId !== null ? { kind: "block_synthesis", blockId } : { kind: "stage", stage: stage! };
 
-// Avaliação de impacto: o julgamento do Jev, bruto, sobre se uma mudança afeta uma Confirmação que
+// Avaliação de impacto: o julgamento do avaliador, bruto, sobre se uma mudança afeta uma Confirmação que
 // dependia do que mudou: a Versão nova de uma resposta (com a anterior) ou uma Revisão de Restrição.
-// `needsDecision`: o Jev respondeu `insufficient` ou com confiança abaixo do limite; quem decide se
+// `needsDecision`: o avaliador respondeu `insufficient` ou com confiança abaixo do limite; quem decide se
 // abre a Pendência é o usuário.
 export interface ImpactAssessment {
   id: string;
   answerVersionId: string | null;
   previousAnswerVersionId: string | null;
   constraintRevisionId: string | null;
-  // As outras Versões que o Jev recebeu: numa Confirmação da Etapa, as respostas que ela sustentava.
+  // As outras Versões que o avaliador recebeu: numa Confirmação da Etapa, as respostas que ela sustentava.
   analyzedAnswerVersionIds: string[];
   confirmation: DependentConfirmation;
   status: "completed" | "failed";
+  assessor: AssessorId;
   requestedModel: string;
   // O modelo que respondeu; null quando a chamada falhou. Escolha, confiança e probabilidades também.
-  jevModel: string | null;
+  assessorModel: string | null;
   rubricRevision: string;
   choice: AssessmentChoice | null;
   confidence: number | null;
@@ -65,8 +69,8 @@ const isUnit = (value: unknown): value is number => typeof value === "number" &&
 
 // Um julgamento fora da primitiva é recusado, qualquer que seja o Assessor.
 export function verdictProblem({ choice, confidence, probabilities }: Verdict): string | undefined {
-  if (!assessmentChoices.includes(choice) || !isUnit(confidence)) return "O Jev devolveu um julgamento fora do formato.";
-  if (!assessmentChoices.every((key) => isUnit(probabilities[key]))) return "O Jev devolveu probabilidades fora do formato.";
+  if (!assessmentChoices.includes(choice) || !isUnit(confidence)) return "O avaliador devolveu um julgamento fora do formato.";
+  if (!assessmentChoices.every((key) => isUnit(probabilities[key]))) return "O avaliador devolveu probabilidades fora do formato.";
   return undefined;
 }
 
@@ -78,16 +82,12 @@ export async function judgedImpact(call: () => Promise<AssessorOutcome<Verdict>>
   return problem ? { status: "failed", reason: "invalid_output", message: problem } : outcome;
 }
 
-// As colunas do desfecho do Jev numa Avaliação de julgamento único gravada (impacto, compatibilidade).
-export const impactOutcomeColumns = (outcome: AssessorOutcome<Verdict>, requestedModel: string) => ({
-  status: outcome.status,
-  requestedModel,
-  jevModel: outcome.status === "completed" ? outcome.model : null,
+// As colunas do desfecho do avaliador numa Avaliação de julgamento único gravada (impacto, compatibilidade).
+export const impactOutcomeColumns = (outcome: AssessorOutcome<Verdict>, assessor: Assessor) => ({
+  ...assessorColumns(outcome, assessor),
   choice: outcome.status === "completed" ? outcome.result.choice : null,
   confidence: outcome.status === "completed" ? outcome.result.confidence : null,
   probabilities: outcome.status === "completed" ? JSON.stringify(outcome.result.probabilities) : null,
-  failureReason: outcome.status === "failed" ? outcome.reason : null,
-  message: outcome.status === "failed" ? outcome.message : null,
 });
 
 // As Avaliações de impacto do Processo, na ordem em que foram pedidas.
@@ -112,8 +112,9 @@ export async function impactAssessmentsOf(db: Db, processId: string): Promise<Im
         ? { kind: "block_synthesis", blockId: row.blockId, blockNumber: row.blockNumber!, stage: row.blockStage! }
         : { kind: "stage", stage: row.stage! },
     status: row.status,
+    assessor: row.assessor,
     requestedModel: row.requestedModel,
-    jevModel: row.jevModel,
+    assessorModel: row.assessorModel,
     rubricRevision: row.rubricRevision,
     choice: row.choice,
     confidence: row.confidence,

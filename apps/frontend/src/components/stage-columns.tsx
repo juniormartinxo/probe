@@ -190,7 +190,7 @@ function PanelStatus({ process, stage, state }: { process: ProcessDetail; stage:
     return (
       <p className="text-ink-muted text-sm">
         Confirmada{confirmation && ` em ${formatDate(confirmation.confirmedAt)}`}
-        {confirmation?.withoutAssessment && " · sem Avaliação do Jev"}
+        {confirmation?.withoutAssessment && " · sem Avaliação"}
       </p>
     );
   }

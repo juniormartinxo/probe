@@ -181,10 +181,10 @@ function UnderstandingView({ understanding }: { understanding: Understanding }) 
 
 const planCompatibilityText: Record<Understanding["executionPlan"][number]["compatibility"], string> = {
   not_recorded: "ainda não escrito",
-  not_assessed: "sem Avaliação do Jev",
+  not_assessed: "sem Avaliação",
   outdated: "Avaliação de uma Escolha anterior",
-  assessment_failed: "a Avaliação do Jev falhou",
-  awaiting_decision: "o Jev não confirma a compatibilidade com a Escolha",
+  assessment_failed: "a Avaliação falhou",
+  awaiting_decision: "o avaliador não confirma a compatibilidade com a Escolha",
   compatible: "compatível com a Escolha",
   kept: "mantido por você",
 };
