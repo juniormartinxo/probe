@@ -4,6 +4,12 @@ const assessmentTables = ["stage_assessments", "impact_assessments", "conflict_a
 
 const isAssessor = sql`assessor in ('jev', 'clef', 'decisions')`;
 
+// Uma Avaliação fica como foi gravada: o gatilho `<tabela>_immutable` recusa qualquer UPDATE. Trocar o
+// nome do motivo da falha não muda o que ela registra, então o gatilho fica desligado só em volta dessa
+// troca. Sem isso, a migration aborta em qualquer banco que já tenha uma Avaliação falha.
+const immutability = (table: string, action: "disable" | "enable") =>
+  sql`alter table ${sql.table(table)} ${sql.raw(action)} trigger ${sql.id(`${table}_immutable`)}`;
+
 // O Jev deixa de ser o único avaliador: cada Avaliação grava qual a fez, e um deles é o ativo. Tudo o
 // que já existe foi feito pelo Jev.
 export async function up(db: Kysely<unknown>): Promise<void> {
@@ -14,8 +20,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       .execute();
     await db.schema.alterTable(table).alterColumn("assessor", (col) => col.dropDefault()).execute();
     await db.schema.alterTable(table).renameColumn("jev_model", "assessor_model").execute();
+    await immutability(table, "disable").execute(db);
     await sql`update ${sql.table(table)} set failure_reason = replace(failure_reason, 'jev_', 'assessor_')
       where failure_reason like 'jev\\_%'`.execute(db);
+    await immutability(table, "enable").execute(db);
   }
 
   // Quem abriu a Pendência: o avaliador (qual, a Avaliação dela diz) ou o usuário.
@@ -47,8 +55,10 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     .execute();
 
   for (const table of assessmentTables) {
+    await immutability(table, "disable").execute(db);
     await sql`update ${sql.table(table)} set failure_reason = replace(failure_reason, 'assessor_', 'jev_')
       where failure_reason like 'assessor\\_%'`.execute(db);
+    await immutability(table, "enable").execute(db);
     await db.schema.alterTable(table).renameColumn("assessor_model", "jev_model").execute();
     await db.schema.alterTable(table).dropColumn("assessor").execute();
   }

@@ -65,6 +65,11 @@ export async function migrateToLatest(db: Db): Promise<void> {
   reportResults(await migrator(db).migrateToLatest());
 }
 
+// Sobe ou desce até a migration indicada, que fica como a última aplicada.
+export async function migrateTo(db: Db, name: string): Promise<void> {
+  reportResults(await migrator(db).migrateTo(name));
+}
+
 export async function migrateDown(db: Db): Promise<void> {
   reportResults(await migrator(db).migrateDown());
 }
