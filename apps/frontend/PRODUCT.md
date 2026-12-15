@@ -8,12 +8,12 @@ web
 
 ## Users
 
-- Principal: o autor do projeto, que conduz decisões próprias, de qualquer tipo (negócio, investimento, técnica, pessoal), em sessões longas no desktop.
+- Principal: o autor do projeto, que conduz decisões próprias, técnicas e de produto, e também de negócio, investimento ou pessoais, em sessões longas no desktop.
 - Secundário, confirmado: quem avalia o projeto (repositório público e site de apresentação). Abre o app ou um Processo finalizado pela primeira vez e precisa entender, sem explicação, o que é e o que já foi decidido.
 
 ## Product Purpose
 
-O PROBE é uma ferramenta de decisão ampla, não só de produto ou tecnologia. Ele conduz uma decisão pelas cinco etapas do framework (Problema, Restrições, Opções, Balanceamento, Execução), da descrição livre de um problema a um relatório congelado. Dá certo quando a decisão sai com o problema, as Restrições, as alternativas descartadas com o motivo e o plano registrados.
+O PROBE conduz uma decisão pelas cinco etapas do framework (Problema, Restrições, Opções, Balanceamento, Execução), da descrição livre de um problema a um relatório congelado. Dá certo quando a decisão sai com o problema, as Restrições, as alternativas descartadas com o motivo e o plano registrados. O foco são decisões técnicas e de produto, mas o método serve para qualquer outra.
 
 ## Positioning
 
