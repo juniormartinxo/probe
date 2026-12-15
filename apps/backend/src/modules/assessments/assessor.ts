@@ -1,5 +1,5 @@
 // Porta dos avaliadores (Jev, Clef e Decisions). As implementações reais chamam a API de cada um, em
-// português (ADR 0001) e com a mesma rubrica (ADR 0012); nos testes, versões falsas as substituem.
+// português (ADR 0001) e com a mesma rubrica (ADR 0013); nos testes, versões falsas as substituem.
 
 import type { ItemKind, ItemStatement, ItemStatements } from "../process/constraints-and-preferences.ts";
 import type { StagePoint } from "../process/stage-points.ts";
