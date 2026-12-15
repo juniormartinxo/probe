@@ -13,7 +13,7 @@ web
 
 ## Product Purpose
 
-O PROBE conduz uma decisão pelas cinco etapas do framework (Problema, Restrições, Opções, Balanceamento, Execução), da descrição livre de um problema a um relatório congelado. Dá certo quando a decisão sai com o problema, as Restrições, as alternativas descartadas com o motivo e o plano registrados. O foco são decisões técnicas e de produto, mas o método serve para qualquer outra.
+O PROBE ajuda o usuário a tomar decisões de produto, técnicas, de negócio ou pessoais, sem pular etapas. Conduz cada uma pelas cinco etapas do framework (Problema, Restrições, Opções, Balanceamento, Execução), da descrição livre de um problema a um relatório congelado. Dá certo quando a decisão sai com o problema, as Restrições, as alternativas descartadas com o motivo e o plano registrados.
 
 ## Positioning
 
