@@ -4,7 +4,8 @@
 
 **Do problema mal descrito à decisão registrada, com a IA ajudando e você decidindo.**
 
-Aplicação que conduz uma decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
+Ferramenta para decisões de qualquer tipo: abrir um negócio, fazer um investimento, escolher uma tecnologia, mudar de cidade.
+Ela conduz a decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
 A IA formula perguntas, resume respostas e sugere caminhos. Um modelo de julgamento estruturado confere cobertura, conflitos e viabilidade.
 Quem confirma cada passo é sempre o usuário, e o resultado é um relatório congelado e auditável.
 
@@ -16,7 +17,9 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169e1?logo=postgresql&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-622-brightgreen)
 
-**[Conheça o PROBE no site](https://probe.juniormartins.dev)** · [Relatório de exemplo (PDF)](docs/exemplo/relatorio.pdf) · [Decisões de projeto](docs/adr/)
+**[Conheça o PROBE no site](https://probe.juniormartins.dev)** · [Relatório de exemplo (PDF)](docs/exemplo/relatorio.pdf)
+
+[Veja um Processo](#um-processo-de-ponta-a-ponta) · [Avaliadores](#três-avaliadores-a-mesma-rubrica) · [Rode localmente](#rodando-localmente) · [Arquitetura](#arquitetura) · [Decisões de projeto](#decisões-de-projeto)
 
 <img src="docs/assets/relatorio.png" alt="Processo finalizado, com as cinco colunas do PROBE: o problema, as Restrições, as Opções, a Escolha com ganhos e perdas e o plano de execução" width="820">
 
@@ -26,11 +29,20 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 
 ## Por que existe
 
-Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da Tech Leads Club, organiza esse raciocínio em cinco perguntas. Esta aplicação transforma o framework em um fluxo guiado em que:
+Decisões importantes costumam sair de uma conversa, no trabalho ou na vida pessoal: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da Tech Leads Club, organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
+
+| Decisão | Uma Restrição | Opções na mesa |
+| --- | --- | --- |
+| **Abrir um negócio** | Investir no máximo R$ 40 mil | Loja física, venda online, começar por encomenda |
+| **Fazer um investimento** | Poder resgatar em até um ano | Renda fixa, fundo, quitar uma dívida antes |
+| **Escolher uma tecnologia** | Entregar até março | Contratar pronto, construir, adaptar o que já existe |
+| **Mudar de cidade** | Manter o emprego atual | Mudar já, testar por três meses, ficar |
+
+Esta aplicação transforma o framework em um fluxo guiado em que:
 
 - **a aplicação garante o método**: cada etapa tem uma lista fixa de pontos que precisam ser cobertos, e nenhuma etapa avança só porque um modelo de IA disse que estava tudo bem;
 - **a IA ajuda, mas não decide**: refina o enunciado, formula as perguntas, resume as respostas, propõe opções e recomenda uma, sempre identificada como sugestão;
-- **um modelo de julgamento confere**: o avaliador que você escolher ([Jev](https://docs.typesafe.ai/introduction), da TypeSafe, [Clef](https://developers.cloudflare.com/workers-ai/models/clef), da Cloudflare, ou [Decisions](https://developers.openai.com/api/docs/guides/decisions), da OpenAI) julga, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
+- **um modelo de julgamento confere**: o [avaliador que você escolher](#três-avaliadores-a-mesma-rubrica) julga, com probabilidades e confiança, se as respostas cobrem os pontos, se duas respostas se contradizem, se uma opção viola uma restrição e se o plano é compatível com a escolha;
 - **o usuário confirma tudo**, e o que ele confirmou fica versionado, com histórico, até ser congelado num relatório que se exporta em Markdown e PDF.
 
 ## O framework
@@ -85,6 +97,30 @@ A Recomendação vem com a justificativa e uma linha da Matriz qualitativa para 
 
 <img src="docs/assets/recomendacao-e-escolha.png" alt="Recomendação da IA a favor do help desk e a Escolha do usuário com os motivos dos descartes" width="760">
 
+## Três avaliadores, a mesma rubrica
+
+A IA que escreve não é a que julga. As Avaliações ficam com um modelo de decisão estruturada, que não gera texto: escolhe entre "sim", "não" e "informação insuficiente", com a probabilidade de cada resposta e a confiança. Você escolhe qual dos três fica ativo.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="280"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/typesafe-escuro.svg"><img src="docs/assets/logos/typesafe-claro.svg" alt="TypeSafe AI" height="44"></picture><br><br><b><a href="https://docs.typesafe.ai/introduction">Jev</a></b><br>TypeSafe</td>
+    <td align="center" valign="top" width="280"><br><img src="docs/assets/logos/cloudflare.svg" alt="Cloudflare" height="44"><br><br><b><a href="https://developers.cloudflare.com/workers-ai/models/clef">Clef</a></b><br>Cloudflare</td>
+    <td align="center" valign="top" width="280"><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/openai-escuro.svg"><img src="docs/assets/logos/openai-claro.svg" alt="OpenAI" height="44"></picture><br><br><b><a href="https://developers.openai.com/api/docs/guides/decisions">Decisions</a></b><br>OpenAI</td>
+  </tr>
+</table>
+
+Os três recebem as mesmas perguntas e seguem o mesmo limite. Nos julgamentos de impacto, conflito, viabilidade e compatibilidade do plano:
+
+| O avaliador responde | O que acontece |
+| --- | --- |
+| "Sim" ou "não", com confiança de pelo menos 0,7 | O julgamento vale sozinho. |
+| Confiança menor, ou "informação insuficiente" | Você vê as probabilidades e decide. |
+| Falha na chamada | Você tenta de novo, ativa outro avaliador ou decide sem ele. |
+
+**Qual é o melhor?** A [One Model Arena](https://arena.juniormartins.dev/), outro projeto do mesmo autor, compara Jev, Clef e Decisions em português, com gabarito, e mostra acertos, custo e tempo. O [relatório com as conclusões](https://arena.juniormartins.dev/relatorio/) traz recomendações por situação. Os testes de lá não usam as perguntas do PROBE: servem para comparar os modelos, não para prever o resultado aqui.
+
+Para definir as credenciais e trocar o ativo, veja [Avaliador](#avaliador).
+
 ## Decisões de projeto
 
 As decisões que moldaram o sistema estão registradas em [13 ADRs](docs/adr/), e o vocabulário do domínio, com o nome de cada conceito no código, no [glossário](GLOSSARY.md). As principais:
@@ -121,14 +157,24 @@ Falhas de CLI ou do avaliador nunca perdem progresso: cada Solicitação à IA g
 
 Requisitos: Node.js 24, pnpm (a versão vem do `packageManager`), Docker com Compose e, para chamar a IA, pelo menos uma CLI instalada e autenticada (Claude Code, Codex, Grok ou Gemini pelo `agy`).
 
-```sh
-cp .env.example .env.local
-# Preencha PROBE_EXECUTOR_TOKEN (openssl rand -hex 32) e, para as avaliações, a credencial de um avaliador:
-# TYPESAFE_API_KEY (Jev), CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (Clef) ou OPENAI_API_KEY (Decisions).
-make dev
-```
+1. Crie o arquivo de configuração:
 
-`make dev` sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). Antes do primeiro Processo, [escolha a CLI e o modelo](#cli-modelo-e-conta) e marque o [avaliador ativo](#avaliador). Sem a credencial dele, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
+   ```sh
+   cp .env.example .env.local
+   ```
+
+2. No `.env.local`, preencha `PROBE_EXECUTOR_TOKEN` (gere com `openssl rand -hex 32`) e a credencial de pelo menos um [avaliador](#avaliador).
+3. Inicie tudo:
+
+   ```sh
+   make dev
+   ```
+
+   O comando sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre).
+
+4. Na página de Configuração, [escolha a CLI e o modelo](#cli-modelo-e-conta) e marque o [avaliador ativo](#avaliador).
+
+Sem a credencial do avaliador ativo, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
 
 `make help` lista os demais comandos. Depois de atualizar o código, reinicie o `make dev`: ele aplica as migrations novas, e o backend e o executor precisam estar na mesma versão.
 
