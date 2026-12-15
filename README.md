@@ -4,7 +4,8 @@
 
 **Do problema mal descrito à decisão registrada, com a IA ajudando e você decidindo.**
 
-Aplicação que conduz uma decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
+Ferramenta para decisões de qualquer tipo: abrir um negócio, fazer um investimento, escolher uma tecnologia, mudar de cidade.
+Ela conduz a decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
 A IA formula perguntas, resume respostas e sugere caminhos. Um modelo de julgamento estruturado confere cobertura, conflitos e viabilidade.
 Quem confirma cada passo é sempre o usuário, e o resultado é um relatório congelado e auditável.
 
@@ -28,7 +29,16 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 
 ## Por que existe
 
-Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da Tech Leads Club, organiza esse raciocínio em cinco perguntas. Esta aplicação transforma o framework em um fluxo guiado em que:
+Decisões importantes costumam sair de uma conversa, no trabalho ou na vida pessoal: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da Tech Leads Club, organiza esse raciocínio em cinco etapas. Ele nasceu para startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
+
+| Decisão | Uma Restrição | Opções na mesa |
+| --- | --- | --- |
+| **Abrir um negócio** | Investir no máximo R$ 40 mil | Loja física, venda online, começar por encomenda |
+| **Fazer um investimento** | Poder resgatar em até um ano | Renda fixa, fundo, quitar uma dívida antes |
+| **Escolher uma tecnologia** | Entregar até março | Contratar pronto, construir, adaptar o que já existe |
+| **Mudar de cidade** | Manter o emprego atual | Mudar já, testar por três meses, ficar |
+
+Esta aplicação transforma o framework em um fluxo guiado em que:
 
 - **a aplicação garante o método**: cada etapa tem uma lista fixa de pontos que precisam ser cobertos, e nenhuma etapa avança só porque um modelo de IA disse que estava tudo bem;
 - **a IA ajuda, mas não decide**: refina o enunciado, formula as perguntas, resume as respostas, propõe opções e recomenda uma, sempre identificada como sugestão;
