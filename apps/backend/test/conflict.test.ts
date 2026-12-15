@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Db } from "../src/db/database.ts";
 import type { GeneratedBlock, GeneratedSynthesis } from "../src/modules/ai/assistant.ts";
 import { FakeAssistant, completed, defaultResolutionQuestion } from "./support/fake-assistant.ts";
 import { FakeAssessor, ASSESSOR_MODEL, conflictOutcome, impactOutcome, verdict } from "./support/fake-assessor.ts";
@@ -72,9 +73,33 @@ const isDeadlineAndIntegrationPair = (pair: { answer: { question: { blockNumber:
     other: { ref: `${pair.other.question.blockNumber}.${pair.other.question.number}` },
   });
 
+// O backend "morre" logo depois do commit da próxima transação: daí em diante nenhuma transação abre,
+// até `restart`. É o processo que cai, ou o banco que falha, entre uma Confirmação e o que vem depois dela.
+function dieAfterNextCommit(db: Db) {
+  const transaction = db.transaction.bind(db);
+  let dead = false;
+  db.transaction = () => {
+    if (dead) throw new Error("conexão perdida");
+    const builder = transaction();
+    const execute = builder.execute.bind(builder);
+    builder.execute = async (callback) => {
+      const result = await execute(callback);
+      dead = true;
+      return result;
+    };
+    return builder;
+  };
+  return {
+    restart() {
+      db.transaction = transaction;
+    },
+  };
+}
+
 // Etapa R atual, com o Bloco 2 (prazo e integração) respondido e a síntese dele confirmada. `before`
-// roda antes do Bloco ser pedido, com a Etapa R já aberta.
-async function confirmStageRBlock({ before }: { before?: (id: string) => Promise<unknown> } = {}) {
+// roda antes do Bloco ser pedido, com a Etapa R já aberta; `beforeConfirming`, logo antes da Confirmação
+// da síntese.
+async function confirmStageRBlock({ before, beforeConfirming }: { before?: (id: string) => Promise<unknown>; beforeConfirming?: () => void } = {}) {
   const { id, block: blockP } = await api.processInStageR();
   await before?.(id);
   assistant.block.willRespond(completed(stageRBlock));
@@ -83,6 +108,7 @@ async function confirmStageRBlock({ before }: { before?: (id: string) => Promise
   await api.answer(id, generated.questions[1].id, { text: integration, basedOnVersionId: null });
   assistant.synthesis.willRespond(completed(stageRSynthesis));
   const proposal = await api.synthesize(id, generated.id);
+  beforeConfirming?.();
   const response = await api.confirmSynthesis(id, generated.id, {
     proposalId: proposal.id,
     synthesis: proposal.synthesis,
@@ -570,6 +596,34 @@ describe("assessor unavailable for the conflict", () => {
   });
 });
 
+describe("The backend dying right after the block synthesis is confirmed", () => {
+  it("leaves the conflict check recorded with the Confirmation: the Stage Confirmation waits, and a new try assesses it", async () => {
+    let backend!: ReturnType<typeof dieAfterNextCommit>;
+    const { id, block } = await confirmStageRBlock({
+      beforeConfirming: () => {
+        backend = dieAfterNextCommit(testApp.db);
+      },
+    });
+    backend.restart();
+
+    expect(block.synthesis).not.toBeNull();
+    const process = await api.getProcess(id);
+    expect(process.conflictChecks).toHaveLength(2);
+    const check = process.conflictChecks.at(-1);
+    expect(check).toMatchObject({ status: "not_assessed", assessments: [] });
+    expect(check.pairs.map((pair: { status: string }) => pair.status)).toEqual(Array(7).fill("not_assessed"));
+    const response = await confirmStageR(id);
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "undecided_conflicts" });
+
+    const retried = await retryConflicts(id, check.id);
+
+    expect(retried.statusCode).toBe(201);
+    expect(retried.json().conflictCheck).toMatchObject({ status: "decided", assessments: [{ status: "completed" }] });
+    expect((await confirmStageR(id)).statusCode).toBe(201);
+  });
+});
+
 describe("The resolution question", () => {
   const askAgain = (id: string, pendencyId: string, payload?: Record<string, unknown>) =>
     api.inject({ method: "POST", url: `/api/processes/${id}/pendencies/${pendencyId}/resolution-question/attempts`, ...(payload && { payload }) });
@@ -712,6 +766,98 @@ describe("A new Version that a Confirmation comes to hold", () => {
     expect(response.statusCode).toBe(201);
     expect(assessor.conflictInputs).toHaveLength(3);
     assessedNewVersion();
+  });
+});
+
+describe("The backend dying right after a Confirmation comes to hold a new Version", () => {
+  const changedIntegration = "Depende da nova API de artefatos, mas o registro atual serve até ela sair.";
+  const impactUnavailable = { status: "failed", reason: "assessor_unavailable", message: "O avaliador não respondeu em 60 s." } as const;
+
+  // Bloco 2 confirmado sem conflito; muda a resposta da integração (Pergunta 2.2).
+  async function changeIntegration() {
+    const { id, block } = await confirmStageRBlock();
+    const question = block.questions[1];
+    const response = await api.answer(id, question.id, { text: changedIntegration, basedOnVersionId: question.answer.current.id });
+    expect(response.statusCode).toBe(201);
+    return { id, block, version: response.json().answerVersion as { id: string } };
+  }
+
+  // O backend morre quando o avaliador devolve o impacto: logo depois do commit que grava a Avaliação.
+  function dieAfterImpactIsRecorded() {
+    const assessImpact = assessor.assessImpact.bind(assessor);
+    let backend: ReturnType<typeof dieAfterNextCommit> | undefined;
+    assessor.assessImpact = async (input) => {
+      const outcome = await assessImpact(input);
+      backend = dieAfterNextCommit(testApp.db);
+      return outcome;
+    };
+    return { restart: () => backend!.restart() };
+  }
+
+  // A verificação de conflito da Versão nova ficou gravada, sem Avaliação: segura a Confirmação da Etapa,
+  // e uma nova tentativa a avalia.
+  async function leftTheConflictCheckRecorded(id: string, version: { id: string }) {
+    const process = await api.getProcess(id);
+    expect(process.conflictChecks).toHaveLength(3);
+    const check = process.conflictChecks.at(-1);
+    expect(check).toMatchObject({ status: "not_assessed", assessments: [] });
+    expect(check.pairs.map((pair: { answer: { answerVersionId: string }; status: string }) => [pair.answer.answerVersionId, pair.status])).toEqual(
+      Array(4).fill([version.id, "not_assessed"]),
+    );
+    expect((await confirmStageR(id)).json()).toEqual({ error: "undecided_conflicts" });
+    const retried = await retryConflicts(id, check.id);
+    expect(retried.statusCode).toBe(201);
+    expect(retried.json().conflictCheck).toMatchObject({ status: "decided", assessments: [{ status: "completed" }] });
+  }
+
+  it("with no impact, according to the assessor, leaves the conflict check recorded", async () => {
+    const backend = dieAfterImpactIsRecorded();
+    const { id, version } = await changeIntegration();
+    backend.restart();
+
+    await leftTheConflictCheckRecorded(id, version);
+  });
+
+  it("after a new try of the impact Assessment, leaves the conflict check recorded", async () => {
+    assessor.willAssessImpact(impactUnavailable);
+    const { id, block, version } = await changeIntegration();
+    const backend = dieAfterNextCommit(testApp.db);
+
+    const response = await api.retryImpact(id, version.id, { kind: "block_synthesis", blockId: block.id });
+    backend.restart();
+
+    expect(response.statusCode).toBe(201);
+    await leftTheConflictCheckRecorded(id, version);
+  });
+
+  it("kept by the user, leaves the conflict check recorded", async () => {
+    assessor.willAssessImpact(impactOutcome("no", 0.55));
+    const { id, block, version } = await changeIntegration();
+    const [impactAssessment] = (await api.getProcess(id)).impactAssessments;
+    const backend = dieAfterNextCommit(testApp.db);
+
+    const response = await api.decideImpact(id, version.id, {
+      confirmation: { kind: "block_synthesis", blockId: block.id },
+      impactAssessmentId: impactAssessment.id,
+      decision: "keep_confirmation",
+    });
+    backend.restart();
+
+    expect(response.statusCode).toBe(201);
+    await leftTheConflictCheckRecorded(id, version);
+  });
+
+  it("reconfirmed by the user, leaves the conflict check recorded", async () => {
+    assessor.willAssessImpact(impactOutcome("yes"));
+    const { id, version } = await changeIntegration();
+    const [pendency] = (await api.getProcess(id)).pendencies;
+    const backend = dieAfterNextCommit(testApp.db);
+
+    const response = await api.reconfirm(id, pendency.id);
+    backend.restart();
+
+    expect(response.statusCode).toBe(200);
+    await leftTheConflictCheckRecorded(id, version);
   });
 });
 

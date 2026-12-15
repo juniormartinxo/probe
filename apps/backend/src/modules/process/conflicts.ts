@@ -111,10 +111,9 @@ export interface ConflictConstraintRevision extends ConstraintRevisionRequest {
 }
 
 export interface Conflicts {
-  // Depois de respostas serem confirmadas (pela síntese do Bloco ou depois de uma mudança), avalia
-  // conflito entre elas e as respostas já confirmadas. Só avalia as Versões confirmadas que valem e
-  // ainda não foram avaliadas. Não lança: uma falha fica no log.
-  assessConfirmed(processId: string, answerVersionIds: string[]): Promise<void>;
+  // Depois do commit de uma Confirmação, pede ao avaliador a Avaliação da verificação que ela gravou
+  // (`recordConflictCheck`). Não lança: uma falha fica no log e a verificação, "não avaliada".
+  assessRecorded(processId: string, checkId: string): Promise<void>;
   // Nova tentativa, quando a Avaliação de conflito falhou (ou se perdeu).
   retry(processId: string, checkId: string): Promise<{ ok: true; conflictCheck: ConflictCheck } | { ok: false; error: ConflictRetryError }>;
   decide(
@@ -234,6 +233,41 @@ export async function conflictChecksOf(db: Db, processId: string): Promise<Confl
           : "awaiting_decision";
     return { id: check.id, createdAt: check.createdAt, status, pairs: checkPairs, assessments: own };
   });
+}
+
+// Grava a verificação de conflito das respostas que uma Confirmação acaba de confirmar (a síntese do
+// Bloco, ou a que passou a sustentar uma Versão nova): os pares que elas formam entre si e com as
+// respostas já confirmadas. Chamar na transação da Confirmação, com o Processo travado: a verificação
+// nasce com a Confirmação que a exige e, ainda sem Avaliação, já segura a Confirmação da Etapa; gravada
+// depois, numa transação à parte, uma queda entre as duas deixaria as respostas confirmadas sem nada que
+// as segurasse. Só entram as Versões confirmadas que valem e ainda não foram avaliadas. Devolve o id da
+// verificação, para a Avaliação depois do commit (`assessRecorded`), ou null, sem par a avaliar.
+export async function recordConflictCheck(trx: Db, processId: string, answerVersionIds: string[]): Promise<string | null> {
+  const inForce = await confirmedInForceOf(trx, processId);
+  // Avaliadas uma vez: cada par de respostas confirmadas é avaliado quando a mais nova delas é confirmada.
+  const assessed = new Set(
+    (await trx.selectFrom("conflictChecks").select("subjectAnswerVersionIds").where("processId", "=", processId).execute()).flatMap(
+      (row) => row.subjectAnswerVersionIds,
+    ),
+  );
+  const subjects = inForce.filter((id) => answerVersionIds.includes(id) && !assessed.has(id));
+  if (subjects.length === 0) return null;
+  const others = inForce.filter((id) => !subjects.includes(id));
+  const pairs = [
+    ...subjects.flatMap((answer, index) => subjects.slice(index + 1).map((other) => [answer, other] as const)),
+    ...subjects.flatMap((answer) => others.map((other) => [answer, other] as const)),
+  ];
+  if (pairs.length === 0) return null;
+  const { id } = await trx
+    .insertInto("conflictChecks")
+    .values({ processId, subjectAnswerVersionIds: subjects })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await trx
+    .insertInto("conflictPairs")
+    .values(pairs.map(([answer, other], position) => ({ checkId: id, position, answerVersionId: answer, otherAnswerVersionId: other })))
+    .execute();
+  return id;
 }
 
 // As verificações ainda sem decisão com um par sem decisão em Perguntas da Etapa ou das anteriores:
@@ -412,41 +446,12 @@ export function conflicts(deps: {
   }
 
   return {
-    async assessConfirmed(processId, answerVersionIds) {
+    async assessRecorded(processId, checkId) {
       try {
-        const checkId = await db.transaction().execute(async (trx) => {
-          const locked = await lockOpenProcess(trx, processId);
-          if (!locked.ok) return null;
-          const inForce = await confirmedInForceOf(trx, processId);
-          // Avaliadas uma vez: cada par de respostas confirmadas é avaliado quando a mais nova delas é confirmada.
-          const assessed = new Set(
-            (await trx.selectFrom("conflictChecks").select("subjectAnswerVersionIds").where("processId", "=", processId).execute()).flatMap(
-              (row) => row.subjectAnswerVersionIds,
-            ),
-          );
-          const subjects = inForce.filter((id) => answerVersionIds.includes(id) && !assessed.has(id));
-          if (subjects.length === 0) return null;
-          const others = inForce.filter((id) => !subjects.includes(id));
-          const pairs = [
-            ...subjects.flatMap((answer, index) => subjects.slice(index + 1).map((other) => [answer, other] as const)),
-            ...subjects.flatMap((answer) => others.map((other) => [answer, other] as const)),
-          ];
-          if (pairs.length === 0) return null;
-          const { id } = await trx
-            .insertInto("conflictChecks")
-            .values({ processId, subjectAnswerVersionIds: subjects })
-            .returning("id")
-            .executeTakeFirstOrThrow();
-          await trx
-            .insertInto("conflictPairs")
-            .values(pairs.map(([answer, other], position) => ({ checkId: id, position, answerVersionId: answer, otherAnswerVersionId: other })))
-            .execute();
-          return id;
-        });
-        if (checkId) await assess(processId, checkId);
+        await assess(processId, checkId);
       } catch (error) {
-        // A verificação gravada fica "não avaliada", e o usuário pede uma nova tentativa.
-        log.error({ err: error, processId, answerVersionIds }, "Não foi possível avaliar conflito entre as respostas confirmadas.");
+        // A verificação, gravada com a Confirmação, fica "não avaliada", e o usuário pede uma nova tentativa.
+        log.error({ err: error, processId, checkId }, "Não foi possível avaliar conflito entre as respostas confirmadas.");
       }
     },
 
