@@ -79,7 +79,10 @@ export function Balancing({ process, onChange }: { process: ProcessDetail; onCha
   const open = process.status === "open";
   const latest = process.recommendations.at(-1) ?? null;
   // A Recomendação mais recente que veio: as linhas que ela sugere aparecem onde você ainda não escreveu.
-  const made = process.recommendations.findLast((item) => item.recommendation !== null)?.recommendation ?? null;
+  const shown = process.recommendations.findLast((item) => item.recommendation !== null);
+  const made = shown?.recommendation ?? null;
+  // As anteriores: todas menos a que está à vista e a mais recente, cujo estado aparece acima, na Etapa B.
+  const earlier = process.recommendations.filter((item) => item.id !== shown?.id && item.id !== latest?.id);
   return (
     <StepSection
       id={anchors.balancing}
@@ -89,11 +92,11 @@ export function Balancing({ process, onChange }: { process: ProcessDetail; onCha
       <Matrix process={process} suggested={made} editable={open} onChange={onChange} />
       {process.currentStage === "B" && open && <RecommendationStatus processId={process.id} recommendation={latest} onChange={onChange} />}
       {made && <RecommendationView recommendation={made} matrix={process.comparisonMatrix} />}
-      {process.recommendations.length > 1 && (
+      {earlier.length > 0 && (
         <details className="text-muted-foreground text-xs">
-          <summary className="cursor-pointer">Recomendações anteriores ({process.recommendations.length - 1})</summary>
+          <summary className="cursor-pointer">Recomendações anteriores ({earlier.length})</summary>
           <ul className="mt-2 flex flex-col gap-1">
-            {process.recommendations.slice(0, -1).map((item) => (
+            {earlier.map((item) => (
               <li key={item.id}>
                 {item.recommendation ? `“${item.recommendation.option.statement}”: ${item.recommendation.rationale}` : "Não veio."}
               </li>
