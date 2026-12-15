@@ -29,7 +29,7 @@ Quem confirma cada passo é sempre o usuário, e o resultado é um relatório co
 
 ## Por que existe
 
-Decisões importantes costumam sair de uma conversa, no trabalho ou na vida pessoal: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da Tech Leads Club, organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
+Decisões importantes costumam sair de uma conversa, no trabalho ou na vida pessoal: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da [Tech Leads Club](https://app.techleads.club/r/i6CipBUu?utm_source=copy&utm_medium=referral&utm_content=infica-o-comunidade), organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
 
 | Decisão | Uma Restrição | Opções na mesa |
 | --- | --- | --- |
