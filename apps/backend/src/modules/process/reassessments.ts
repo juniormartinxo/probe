@@ -15,6 +15,7 @@ import {
 } from "../assessments/impact-assessments.ts";
 import { IMPACT_RUBRIC_REVISION } from "../assessments/impact-rubric.ts";
 import { describeAnswer } from "./answers.ts";
+import { recordConflictCheck } from "./conflicts.ts";
 import { listPendencies, stagesUpTo, type Pendency } from "./pendencies.ts";
 import { confirmedStatementOf } from "./problem-statement.ts";
 import { lockOpenProcess } from "./process.ts";
@@ -312,21 +313,22 @@ export async function impactedConfirmationOf(
   };
 }
 
-// `afterConfirm`: chamado depois que uma Confirmação passa a sustentar uma Versão nova (sem impacto,
-// mantida ou reconfirmada), com essa Versão; quem o recebe avalia só as que ficaram confirmadas.
+// `assessConflicts`: chamado depois que uma Confirmação passa a sustentar uma Versão nova (sem impacto,
+// mantida ou reconfirmada) e ela fica confirmada, fora da transação, com a verificação de conflito
+// gravada nela, para pedir a Avaliação ao avaliador.
 // `afterRevisionHeld`: chamado depois que uma Confirmação de Etapa é reconfirmada com uma Revisão de
 // Restrição; quem o recebe avalia a seguinte da cadeia, se houver. Nenhum dos dois lança.
 export function reassessments({
   db,
   activeAssessor,
   log,
-  afterConfirm,
+  assessConflicts,
   afterRevisionHeld,
 }: {
   db: Db;
   activeAssessor: ActiveAssessor;
   log: FastifyBaseLogger;
-  afterConfirm: (processId: string, answerVersionIds: string[]) => Promise<void>;
+  assessConflicts: (processId: string, checkId: string) => Promise<void>;
   afterRevisionHeld: (processId: string) => Promise<void>;
 }): Reassessments {
   // O que o avaliador recebe: a Confirmação como está e a mudança.
@@ -349,13 +351,14 @@ export function reassessments({
 
   // Chama o avaliador fora da transação (o Processo não fica travado enquanto ele responde) e grava a
   // Avaliação. Com `yes` ou `no` confiantes, o julgamento decide: abre a Pendência ou mantém a
-  // Confirmação com a Versão nova, se a reavaliação ainda estiver aberta para esta Versão.
+  // Confirmação com a Versão nova, se a reavaliação ainda estiver aberta para esta Versão. Mantida, a
+  // Versão que fica confirmada tem a verificação de conflito gravada na mesma transação (`conflictCheckId`).
   async function assess(
     assessor: Assessor,
     processId: string,
     reassessment: Reassessment,
     { input, analyzedAnswerVersionIds }: PreparedImpact,
-  ): Promise<{ ok: true; impactAssessment: ImpactAssessment } | { ok: false; error: ReassessmentError }> {
+  ): Promise<{ ok: true; impactAssessment: ImpactAssessment; conflictCheckId: string | null } | { ok: false; error: ReassessmentError }> {
     const { question } = reassessment;
     const outcome = await judgedImpact(() => assessor.assessImpact(input));
 
@@ -376,10 +379,10 @@ export function reassessments({
         })
         .returning("id")
         .executeTakeFirstOrThrow();
-      if (outcome.status !== "completed" || !decidesAlone(outcome.result)) return { ok: true, id } as const;
+      if (outcome.status !== "completed" || !decidesAlone(outcome.result)) return { ok: true, id, conflictCheckId: null } as const;
       // Uma Versão mais nova, ou uma decisão gravada no meio-tempo, torna o julgamento só histórico.
       const still = await findReassessment(trx, processId, reassessment.newVersion.id, reassessment.confirmation);
-      if (!still || still.status === "pendency_open") return { ok: true, id } as const;
+      if (!still || still.status === "pendency_open") return { ok: true, id, conflictCheckId: null } as const;
       if (outcome.result.choice === "yes") {
         await trx
           .insertInto("pendencies")
@@ -393,17 +396,17 @@ export function reassessments({
             ...confirmation,
           })
           .execute();
-      } else {
-        await trx
-          .insertInto("confirmationAnswerVersions")
-          .values({ processId, answerVersionId: reassessment.newVersion.id, basis: "no_impact", impactAssessmentId: id, ...confirmation })
-          .execute();
+        return { ok: true, id, conflictCheckId: null } as const;
       }
-      return { ok: true, id } as const;
+      await trx
+        .insertInto("confirmationAnswerVersions")
+        .values({ processId, answerVersionId: reassessment.newVersion.id, basis: "no_impact", impactAssessmentId: id, ...confirmation })
+        .execute();
+      return { ok: true, id, conflictCheckId: await recordConflictCheck(trx, processId, [reassessment.newVersion.id]) } as const;
     });
     if (!saved.ok) return saved;
     const impactAssessment = (await impactAssessmentsOf(db, processId)).find((item) => item.id === saved.id)!;
-    return { ok: true, impactAssessment };
+    return { ok: true, impactAssessment, conflictCheckId: saved.conflictCheckId };
   }
 
   return {
@@ -425,13 +428,14 @@ export function reassessments({
         // e o mesmo avaliador julga toda a mudança.
         const assessor = await activeAssessor();
         const prepared = await Promise.all(pending.map((item) => impactInputOf(processId, item).catch(failed(item))));
-        await Promise.all(
+        const assessed = await Promise.all(
           pending.map((item, index) => {
             const input = prepared[index];
             return input ? assess(assessor, processId, item, input).catch(failed(item)) : null;
           }),
         );
-        await afterConfirm(processId, [...new Set(pending.map((item) => item.newVersion.id))]);
+        // Só depois de todos os impactos: a verificação de conflito, se a Versão nova ficou confirmada.
+        for (const item of assessed) if (item?.ok && item.conflictCheckId) await assessConflicts(processId, item.conflictCheckId);
       } catch (error) {
         log.error({ err: error, processId, questionId }, "Não foi possível encontrar as Confirmações a reavaliar.");
       }
@@ -445,8 +449,9 @@ export function reassessments({
       if (!found) return { ok: false, error: "reassessment_not_found" };
       if (found.status !== "not_assessed" && found.status !== "assessment_failed") return { ok: false, error: "impact_assessed" };
       const assessed = await assess(await activeAssessor(), processId, found, await impactInputOf(processId, found));
-      if (assessed.ok) await afterConfirm(processId, [answerVersionId]);
-      return assessed;
+      if (!assessed.ok) return assessed;
+      if (assessed.conflictCheckId) await assessConflicts(processId, assessed.conflictCheckId);
+      return { ok: true, impactAssessment: assessed.impactAssessment };
     },
 
     async decide(processId, { answerVersionId, confirmation, impactAssessmentId, decision }) {
@@ -465,7 +470,9 @@ export function reassessments({
             .insertInto("confirmationAnswerVersions")
             .values({ processId, answerVersionId, basis: "kept", impactAssessmentId, ...columns })
             .execute();
-          return { ok: true, pendencyId: null, process: locked.process } as const;
+          // Na mesma transação: a Versão não fica confirmada sem a verificação que segura a Etapa.
+          const conflictCheckId = await recordConflictCheck(trx, processId, [answerVersionId]);
+          return { ok: true, pendencyId: null, conflictCheckId, process: locked.process } as const;
         }
         const { id } = await trx
           .insertInto("pendencies")
@@ -480,11 +487,11 @@ export function reassessments({
           })
           .returning("id")
           .executeTakeFirstOrThrow();
-        return { ok: true, pendencyId: id, process: locked.process } as const;
+        return { ok: true, pendencyId: id, conflictCheckId: null, process: locked.process } as const;
       });
       if (!decided.ok) return decided;
       if (decided.pendencyId === null) {
-        await afterConfirm(processId, [answerVersionId]);
+        if (decided.conflictCheckId) await assessConflicts(processId, decided.conflictCheckId);
         return { ok: true, pendency: null };
       }
       const [pendency] = await listPendencies(db, decided.process, [decided.pendencyId]);
@@ -533,7 +540,7 @@ export function reassessments({
             .executeTakeFirstOrThrow();
           await trx.updateTable("pendencies").set({ resolvedAt: recordedAt, resolution: "reconfirmed" }).where("id", "=", pendencyId).execute();
           const [resolved] = await listPendencies(trx, locked.process, [pendencyId]);
-          return { ok: true, pendency: resolved!, answerVersionId: null } as const;
+          return { ok: true, pendency: resolved!, revisionHeld: true, conflictCheckId: null } as const;
         }
         const { recordedAt } = await trx
           .insertInto("confirmationAnswerVersions")
@@ -553,11 +560,13 @@ export function reassessments({
           .where("id", "=", pendencyId)
           .execute();
         const [resolved] = await listPendencies(trx, locked.process, [pendencyId]);
-        return { ok: true, pendency: resolved!, answerVersionId: pendency.answerVersionId! } as const;
+        // Na mesma transação: a Versão não fica confirmada sem a verificação que segura a Etapa.
+        const conflictCheckId = await recordConflictCheck(trx, processId, [pendency.answerVersionId!]);
+        return { ok: true, pendency: resolved!, revisionHeld: false, conflictCheckId } as const;
       });
       if (!reconfirmed.ok) return reconfirmed;
-      if (reconfirmed.answerVersionId !== null) await afterConfirm(processId, [reconfirmed.answerVersionId]);
-      else await afterRevisionHeld(processId);
+      if (reconfirmed.revisionHeld) await afterRevisionHeld(processId);
+      else if (reconfirmed.conflictCheckId) await assessConflicts(processId, reconfirmed.conflictCheckId);
       return { ok: true, pendency: reconfirmed.pendency };
     },
   };

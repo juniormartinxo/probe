@@ -6,6 +6,8 @@ Um par só decide sozinho com o limite da Avaliação de impacto (ADR 0003): `ye
 
 Como na reavaliação, um par sem decisão (sem Avaliação, com a Avaliação falha ou incerta) segura a Confirmação da Etapa das duas respostas e das seguintes, sem ser Pendência: confirmar a Etapa daria as respostas por compatíveis sem que ninguém tenha julgado. O Jev indisponível não trava nada, porque o usuário pode seguir sem a Avaliação; a coleta, as sínteses e os Blocos novos continuam livres.
 
+A verificação e os pares são gravados na mesma transação da Confirmação que confirma as respostas; só a chamada ao avaliador fica para depois do commit, para o Processo não ficar travado enquanto ele responde. Assim, não há resposta confirmada sem o par que segura a Etapa: se a chamada se perde, o par fica sem Avaliação e o usuário pede uma nova tentativa; se a gravação da verificação falha, a Confirmação inteira é desfeita.
+
 ## Considered Options
 
 - Uma pergunta por resposta nova ("conflita com alguma das confirmadas?"): menos perguntas, mas a primitiva Choice não diz com qual, e a Pendência precisa ficar ligada às respostas envolvidas.

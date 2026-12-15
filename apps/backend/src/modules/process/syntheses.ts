@@ -4,6 +4,7 @@ import type { Assistant, AssistantOutcome, AttemptContext, Cli, GeneratedSynthes
 import { synthesisProblem } from "../ai/synthesize-block.ts";
 import type { SettingsModule } from "../settings/settings.ts";
 import { openStagePointsOf, type ProcessPoints } from "./stage-point-coverage.ts";
+import { recordConflictCheck } from "./conflicts.ts";
 import { constraintsAndPreferencesOf, hasAny, inForceOf, type ItemsRequired } from "./constraints-and-preferences.ts";
 import { confirmedStagesOf } from "./stage-readiness.ts";
 import { askedQuestionOf, currentVersionsOf, stageQuestions } from "./stage-questions.ts";
@@ -328,16 +329,17 @@ async function listRequestsByBlock(db: Db, processId: string): Promise<Map<strin
   return byBlock;
 }
 
-// `afterConfirm`: chamado depois de gravada a Confirmação da síntese, fora da transação, com as Versões
-// que ela confirmou, para avaliar conflito entre elas e as respostas já confirmadas. Não lança.
+// `assessConflicts`: chamado depois de gravada a Confirmação da síntese, fora da transação, com a
+// verificação de conflito gravada com ela (as respostas que ela confirmou, em pares entre si e com as
+// já confirmadas), para pedir a Avaliação ao avaliador. Não lança.
 export function syntheses(deps: {
   db: Db;
   assistant: Assistant;
   runner: AiRequestRunner;
   settings: SettingsModule;
-  afterConfirm: (processId: string, answerVersionIds: string[]) => Promise<void>;
+  assessConflicts: (processId: string, checkId: string) => Promise<void>;
 }): Syntheses {
-  const { db, assistant, runner, settings, afterConfirm } = deps;
+  const { db, assistant, runner, settings, assessConflicts } = deps;
 
   async function findRequest(processId: string, blockId: string, requestId: string): Promise<SynthesisRequest> {
     const block = await db
@@ -482,11 +484,12 @@ export function syntheses(deps: {
             coveredStagePoints: covered.map((key) => namedStagePoint(block.stagePointsVersion, block.stage, key)),
             corrections: [] as SynthesisCorrection[],
           },
-          confirmedVersionIds: block.ownVersionIds,
+          // Na mesma transação: as respostas não ficam confirmadas sem a verificação que segura a Etapa.
+          conflictCheckId: await recordConflictCheck(trx, processId, block.ownVersionIds),
         } as const;
       });
       if (!confirmed.ok) return confirmed;
-      await afterConfirm(processId, confirmed.confirmedVersionIds);
+      if (confirmed.conflictCheckId) await assessConflicts(processId, confirmed.conflictCheckId);
       return { ok: true, synthesis: confirmed.synthesis };
     },
   };

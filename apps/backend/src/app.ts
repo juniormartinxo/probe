@@ -59,13 +59,14 @@ export function buildApp({ db, assistant, assessors, defaultAiModel }: AppDepend
     log: app.log,
     afterConstraintRevision,
   });
-  // Respostas que passam a confirmadas têm o conflito com as já confirmadas avaliado.
-  const afterConfirm = (processId: string, answerVersionIds: string[]) => conflicts.assessConfirmed(processId, answerVersionIds);
+  // Respostas que passam a confirmadas têm o conflito com as já confirmadas avaliado: a Confirmação grava
+  // a verificação, e a Avaliação dela é pedida depois do commit.
+  const assessConflicts = (processId: string, checkId: string) => conflicts.assessRecorded(processId, checkId);
   const reassessments = reassessmentsModule({
     db,
     activeAssessor,
     log: app.log,
-    afterConfirm,
+    assessConflicts,
     afterRevisionHeld: (processId) => constraintReassessments.assessOpen(processId),
   });
 
@@ -82,7 +83,7 @@ export function buildApp({ db, assistant, assessors, defaultAiModel }: AppDepend
           problemStatements: problemStatements({ db, assistant, runner, settings }),
           blocks: blocks({ db, assistant, runner, settings }),
           answers: answers({ db, afterChange: (processId, questionId) => reassessments.assessChange(processId, questionId) }),
-          syntheses: syntheses({ db, assistant, runner, settings, afterConfirm }),
+          syntheses: syntheses({ db, assistant, runner, settings, assessConflicts }),
           pendencies: pendencies({ db }),
           stagePointCoverage: stagePointCoverage({ db }),
           stageAssessments: stageAssessments({ db, activeAssessor }),
