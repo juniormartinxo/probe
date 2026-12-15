@@ -1,7 +1,7 @@
 import { CamelCasePlugin, Kysely, PostgresDialect, type ColumnType, type Generated } from "kysely";
 import pg from "pg";
 import type { AttemptStatus, Operation } from "../modules/ai/ai-requests.ts";
-import type { AnswerType, Cli, CloakProfile, FailureReason } from "../modules/ai/assistant.ts";
+import type { AnswerType, Cli, FailureReason } from "../modules/ai/assistant.ts";
 import type { AssessmentChoice, AssessorFailureReason } from "../modules/assessments/assessor.ts";
 import type { AssessmentType } from "../modules/assessments/stage-assessments.ts";
 import type { OptionOrigin } from "../modules/process/options.ts";
@@ -49,9 +49,6 @@ export interface AiRequestAttemptTable {
   status: AttemptStatus;
   cli: Cli;
   model: string;
-  // Perfil do Cloak com que a CLI foi chamada; os dois null em tentativas anteriores ao Cloak.
-  cloakProfileSource: CloakProfile["source"] | null;
-  cloakProfileName: string | null;
   // Resultado validado da operação, só em tentativas concluídas.
   result: unknown;
   failureReason: FailureReason | null;
@@ -447,8 +444,6 @@ export interface SettingsTable {
   codexModel: string | null;
   grokModel: string | null;
   agyModel: string | null;
-  // Nome do perfil do Cloak escolhido; null é o perfil do diretório.
-  cloakProfileName: string | null;
   updatedAt: Generated<Date>;
 }
 

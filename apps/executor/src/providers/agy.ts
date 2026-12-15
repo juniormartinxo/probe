@@ -60,5 +60,6 @@ export const agy: Provider = {
     "-p=",
   ],
   delivery: { via: "stdin", content: (prompt) => `${JSON.stringify({ event: "user", message: { content: prompt } })}\n` },
+  apiKeyVariables: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
   outcome,
 };

@@ -59,5 +59,6 @@ export const claude: Provider = {
     "--safe-mode",
   ],
   delivery: { via: "stdin", content: (prompt) => prompt },
+  apiKeyVariables: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
   outcome,
 };

@@ -1,16 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import { sql, type Selectable } from "kysely";
 import type { AiRequestAttemptTable, Db } from "../../db/database.ts";
-import {
-  cloakProfileName,
-  cloakProfileNamed,
-  type AssistantOutcome,
-  type Cli,
-  type CloakProfile,
-  type FailureReason,
-  type AttemptContext,
-  type Usage,
-} from "./assistant.ts";
+import type { AssistantOutcome, AttemptContext, Cli, FailureReason, Usage } from "./assistant.ts";
 
 // Operações que o backend pede à IA. Cada uma tem a sua solicitação; uma nova chance depois de
 // uma falha é uma nova tentativa da mesma solicitação.
@@ -30,8 +21,6 @@ export interface Attempt {
   status: AttemptStatus;
   cli: Cli;
   model: string;
-  // Perfil do Cloak com que a CLI foi chamada; null nas tentativas anteriores ao Cloak.
-  cloakProfile: CloakProfile | null;
   usage: Usage | null;
   failureReason: FailureReason | null;
   message: string | null;
@@ -62,10 +51,6 @@ function usageOf(row: AttemptRow): Usage | null {
   return Object.values(usage).every((value) => value === null) ? null : usage;
 }
 
-// Tentativas anteriores ao Cloak não têm perfil.
-const cloakProfileOf = (row: AttemptRow): CloakProfile | null =>
-  row.cloakProfileSource === null ? null : cloakProfileNamed(row.cloakProfileName);
-
 function attemptOf(row: AttemptRow): Attempt {
   return {
     id: row.id,
@@ -73,7 +58,6 @@ function attemptOf(row: AttemptRow): Attempt {
     status: row.status,
     cli: row.cli,
     model: row.model,
-    cloakProfile: cloakProfileOf(row),
     usage: usageOf(row),
     failureReason: row.failureReason,
     message: row.message,
@@ -163,7 +147,6 @@ const ABANDONED_MESSAGE = "O backend reiniciou durante a geração; o resultado 
 export interface AttemptSettings {
   cli: Cli;
   model: string;
-  cloakProfile: CloakProfile;
 }
 
 export type OnCompleted<T> = (trx: Db, attemptId: string, result: T) => Promise<void>;
@@ -172,7 +155,6 @@ export interface OpenedAttempt {
   id: string;
   cli: Cli;
   model: string;
-  cloakProfile: CloakProfile;
 }
 
 // Relógio do banco no momento do comando (e não no início da transação), para que os instantes
@@ -212,8 +194,6 @@ export class AiRequestRunner {
         status: "running",
         cli: settings.cli,
         model: settings.model,
-        cloakProfileSource: settings.cloakProfile.source,
-        cloakProfileName: cloakProfileName(settings.cloakProfile),
         result: null,
         failureReason: null,
         message: null,
@@ -226,19 +206,19 @@ export class AiRequestRunner {
         .values(usedAnswerVersionIds.map((answerVersionId) => ({ attemptId: id, answerVersionId })))
         .execute();
     }
-    return { id, cli: settings.cli, model: settings.model, cloakProfile: settings.cloakProfile };
+    return { id, cli: settings.cli, model: settings.model };
   }
 
   // Dispara a geração de uma tentativa aberta, depois de a transação que a abriu ser gravada.
   // `onCompleted` grava o que o resultado produz na mesma transação que conclui a tentativa: ou os
   // dois ficam, ou a tentativa termina interrompida.
   run<T>(
-    { id: attemptId, cli, model, cloakProfile }: OpenedAttempt,
+    { id: attemptId, cli, model }: OpenedAttempt,
     generate: (context: AttemptContext) => Promise<AssistantOutcome<T>>,
     onCompleted?: OnCompleted<T>,
   ): void {
     const cancellation = new AbortController();
-    const done = generate({ id: attemptId, cli, model, cloakProfile, signal: cancellation.signal })
+    const done = generate({ id: attemptId, cli, model, signal: cancellation.signal })
       .catch((error: unknown): AssistantOutcome<T> => {
         this.log.error({ err: error, attemptId }, "Geração falhou sem desfecho reconhecível.");
         return { status: "interrupted", message: error instanceof Error ? error.message : String(error) };

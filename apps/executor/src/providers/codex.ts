@@ -57,7 +57,7 @@ function outcome(exit: CliExit): GenerationOutcome {
 }
 
 // Codex: `codex exec` não interativo, eventos JSONL (trazem o consumo), sem gravar a sessão em disco
-// e sem a configuração e as regras do usuário (a autenticação continua a do perfil). Nada além de
+// e sem a configuração e as regras do usuário (a autenticação continua a do host). Nada além de
 // gerar texto: sem shell, apps, navegador, uso do computador, subagentes nem plugins, e com o sandbox
 // só de leitura. Não precisa de um repositório git. O prompt vai pelo stdin (`-`).
 const disabledFeatures = ["shell_tool", "apps", "browser_use", "computer_use", "multi_agent", "plugins"];
@@ -80,5 +80,6 @@ export const codex: Provider = {
     "-",
   ],
   delivery: { via: "stdin", content: (prompt) => prompt },
+  apiKeyVariables: ["OPENAI_API_KEY"],
   outcome,
 };

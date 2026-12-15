@@ -1,11 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { SettingsModule } from "./settings.ts";
 
-// A CLI, os modelos e o perfil do Cloak pedidos, como vieram; se são válidos, o módulo decide.
-function settingsFrom(body: unknown): { cli: unknown; models: unknown; cloakProfile: unknown } {
-  if (typeof body !== "object" || body === null) return { cli: undefined, models: undefined, cloakProfile: undefined };
-  const { cli, models, cloakProfile } = body as Record<string, unknown>;
-  return { cli, models, cloakProfile };
+// A CLI e os modelos pedidos, como vieram; se são válidos, o módulo decide.
+function settingsFrom(body: unknown): { cli: unknown; models: unknown } {
+  if (typeof body !== "object" || body === null) return { cli: undefined, models: undefined };
+  const { cli, models } = body as Record<string, unknown>;
+  return { cli, models };
 }
 
 export const settingsRoutes =

@@ -1,4 +1,4 @@
-import type { Attempt, AttemptStatus, Cli, CloakProfile, FailureReason, StatementOrigin, Usage } from "./api";
+import type { Attempt, AttemptStatus, Cli, FailureReason, StatementOrigin, Usage } from "./api";
 
 const cliNames: Record<Cli, string> = {
   claude: "Claude Code",
@@ -15,15 +15,9 @@ export function cliName(cli: Cli): string {
 const failureText: Record<FailureReason, (cli: Cli) => string> = {
   executor_unavailable: () => "O executor não está disponível.",
   executor_error: () => "O executor recusou a solicitação.",
-  cloak_unavailable: () => "O Cloak não foi encontrado no executor.",
-  cloak_profile_not_found: () => "O perfil escolhido não existe no Cloak. Escolha outro na configuração.",
-  cloak_error: (cli) => `O Cloak falhou antes de chamar o ${cliName(cli)}.`,
-  cloak_unauthenticated: (cli) =>
-    `O perfil do Cloak não está autenticado no ${cliName(cli)}. Rode cloak login ${cli} no host.`,
-  cli_unavailable: (cli) =>
-    `O ${cliName(cli)} não foi encontrado no executor ou não está configurado no Cloak (cli.${cli} no config.toml).`,
+  cli_unavailable: (cli) => `O ${cliName(cli)} não foi encontrado no executor. Instale o ${cli} no host.`,
   cli_rate_limited: (cli) => `O ${cliName(cli)} atingiu o limite de uso. Você pode tentar com outra CLI.`,
-  cli_unauthenticated: (cli) => `O ${cliName(cli)} não está autenticado.`,
+  cli_unauthenticated: (cli) => `O ${cliName(cli)} não está autenticado. Abra o ${cli} no host e faça o login.`,
   cli_error: (cli) => `O ${cliName(cli)} falhou.`,
   invalid_output: () => "A resposta da IA veio incompleta ou fora do formato esperado.",
 };
@@ -55,12 +49,6 @@ export function attemptProblem(attempt: Pick<Attempt, "status" | "failureReason"
     default:
       return "";
   }
-}
-
-// Com que perfil do Cloak a CLI rodou.
-export function cloakProfileSummary(profile: CloakProfile | null): string {
-  if (!profile) return "sem Cloak";
-  return profile.source === "directory" ? "perfil do diretório" : `perfil ${profile.name}`;
 }
 
 const integer = new Intl.NumberFormat("pt-BR");

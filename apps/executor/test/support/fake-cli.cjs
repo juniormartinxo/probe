@@ -23,7 +23,8 @@ process.stdin.on("end", () => {
     cwd: process.cwd(),
     cwdEntries: fs.readdirSync(process.cwd()),
     pid: process.pid,
-    configDir: process.env.FAKE_CLOAK_CONFIG_DIR ?? null,
+    // Só os nomes: os valores podem ser segredos da máquina que roda os testes.
+    envNames: Object.keys(process.env),
   };
   fs.writeFileSync(path.join(__dirname, "invocation.json"), JSON.stringify(invocation));
   setTimeout(() => {

@@ -57,5 +57,6 @@ export const grok: Provider = {
     "--no-subagents",
   ],
   delivery: { via: "file" },
+  apiKeyVariables: ["XAI_API_KEY", "GROK_CODE_XAI_API_KEY"],
   outcome,
 };

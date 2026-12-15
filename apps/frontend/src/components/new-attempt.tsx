@@ -7,8 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { cliName } from "@/refinement";
 
 // Nova tentativa de uma Solicitação à IA que não trouxe resultado. A CLI começa como a da tentativa
-// anterior; trocar é escolha do usuário, nunca automática. O modelo e o perfil do Cloak são os da
-// configuração.
+// anterior; trocar é escolha do usuário, nunca automática. O modelo é o da configuração.
 export function NewAttempt({
   last,
   open,

@@ -6,9 +6,7 @@ import {
   TOKEN,
   claudeResult,
   createTestExecutor,
-  createWorkDir,
   installFakeCli,
-  installFakeCloak,
   removeTemporaryDirs,
   type Cli,
   type FakeCliBehavior,
@@ -22,12 +20,11 @@ afterEach(async () => {
   removeTemporaryDirs();
 });
 
-// O executor acha o `cloak` e a CLI falsos pelo PATH; o `cloak` chama a CLI.
-function startExecutor(cli: Cli, behavior: FakeCliBehavior, options: { workDir?: string } = {}) {
+// O executor acha a CLI falsa pelo PATH.
+function startExecutor(cli: Cli, behavior: FakeCliBehavior, options: { env?: Record<string, string> } = {}) {
   const fake = installFakeCli(cli, behavior);
-  const cloak = installFakeCloak();
-  executor = createTestExecutor({ pathDirs: [fake.dir, cloak.dir], ...options });
-  return Object.assign(fake, { cloak });
+  executor = createTestExecutor({ pathDirs: [fake.dir], ...options });
+  return fake;
 }
 
 const PROMPT = `Prazo: "duas semanas"; $(touch /tmp/probe-interpolado) && echo {"event":"x"}\n--model outro`;
@@ -42,7 +39,6 @@ function generate(cli: Cli, overrides: Record<string, unknown> = {}) {
       operation: "generate_text",
       cli,
       model: "modelo-x",
-      cloakProfile: null,
       prompt: PROMPT,
       ...overrides,
     },
@@ -130,7 +126,6 @@ describe("codex", () => {
     const invocation = codex.invocation()!;
     expect(invocation.stdin).toBe(PROMPT);
     expect(invocation.argv).toEqual(codexArgs("modelo-x"));
-    expect(codex.cloak.invocations().map(({ argv }) => argv)).toEqual([["exec", "codex", ...codexArgs("modelo-x")]]);
   });
 
   it("is reported as failed with the message of the failed turn", async () => {
@@ -275,7 +270,6 @@ describe("agy", () => {
     const invocation = agy.invocation()!;
     expect(invocation.argv).toEqual(agyArgs("modelo-x"));
     expect(invocation.stdin).toBe(`${JSON.stringify({ event: "user", message: { content: PROMPT } })}\n`);
-    expect(agy.cloak.invocations().map(({ argv }) => argv)).toEqual([["exec", "agy", ...agyArgs("modelo-x")]]);
   });
 
   it("is reported as failed with the result's error, without usage when no turn ran", async () => {
@@ -313,43 +307,39 @@ describe("agy", () => {
 });
 
 describe("every CLI", () => {
-  it.each(["claude", "codex", "grok", "agy"] as const)(
-    "%s runs through Cloak with the chosen profile, in an empty directory inside the work directory",
-    async (cli) => {
-      const workDir = createWorkDir("trabalho");
-      const fake = startExecutor(cli, { stdout: claudeResult("ok") }, { workDir });
+  it.each(["claude", "codex", "grok", "agy"] as const)("%s runs in an empty directory of its own", async (cli) => {
+    const fake = startExecutor(cli, { stdout: claudeResult("ok") });
 
-      await generate(cli, { cloakProfile: "pessoal" });
+    await generate(cli);
 
-      const exec = fake.cloak.invocations().find(({ argv }) => argv[0] === "exec")!;
-      expect(exec.argv.slice(0, 4)).toEqual(["exec", "--profile", "pessoal", cli]);
-      const invocation = fake.invocation()!;
-      expect(invocation.configDir).toBe(fake.cloak.configDirOf("pessoal", cli));
-      expect(path.dirname(invocation.cwd)).toBe(workDir);
-      expect(invocation.cwdEntries).toEqual([]);
-      expect(existsSync(invocation.cwd)).toBe(false);
+    const { cwd, cwdEntries } = fake.invocation()!;
+    expect(cwd).not.toBe(process.cwd());
+    expect(cwdEntries).toEqual([]);
+    expect(existsSync(cwd)).toBe(false);
+  });
+
+  it.each([
+    ["claude", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"], "CLAUDE_CONFIG_DIR"],
+    ["codex", ["OPENAI_API_KEY"], "CODEX_HOME"],
+    ["grok", ["XAI_API_KEY", "GROK_CODE_XAI_API_KEY"], "GROK_HOME"],
+    ["agy", ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "HOME"],
+  ] as const)(
+    "%s runs with the account signed in on the host, never with an API key left in the environment",
+    async (cli, apiKeys, accountDir) => {
+      const env = Object.fromEntries([...apiKeys, accountDir].map((name) => [name, "/valor-de-teste"]));
+      const fake = startExecutor(cli, { stdout: claudeResult("ok") }, { env });
+
+      await generate(cli);
+
+      const { envNames } = fake.invocation()!;
+      for (const name of apiKeys) expect(envNames).not.toContain(name);
+      // O diretório de onde a CLI lê a conta chega a ela: defini-lo ao iniciar o executor troca a conta.
+      expect(envNames).toContain(accountDir);
     },
   );
 
-  it("reports a CLI that Cloak does not have configured as unavailable, with Cloak's explanation", async () => {
-    const agy = installFakeCli("agy", { stdout: "" });
-    const cloak = installFakeCloak({ clis: ["claude", "codex", "grok"] });
-    executor = createTestExecutor({ pathDirs: [agy.dir, cloak.dir] });
-
-    const response = await generate("agy");
-
-    expect(response.json()).toEqual({
-      id: "solicitacao-1",
-      status: "failed",
-      error: { reason: "cli_unavailable", exitCode: 1, message: "CLI 'agy' not configured in config.toml" },
-      usage: null,
-    });
-    expect(agy.invocation()).toBeUndefined();
-  });
-
   it.each(["codex", "grok", "agy"] as const)("reports %s as unavailable when it is not installed", async (cli) => {
-    const cloak = installFakeCloak();
-    executor = createTestExecutor({ pathDirs: [cloak.dir] });
+    executor = createTestExecutor({ pathDirs: [] });
 
     const response = await generate(cli);
 
