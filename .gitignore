@@ -1,4 +1,8 @@
 artifacts/
 node_modules/
 dist/
-.env.local
+# Credenciais: só o modelo, sem valores, é versionado.
+.env*
+!.env.example
+*.pem
+*.key

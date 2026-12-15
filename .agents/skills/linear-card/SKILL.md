@@ -5,7 +5,7 @@ description: Use ao criar, atualizar ou organizar tarefas do PROBE no Linear a p
 
 # Linear card — PROBE
 
-Adaptada da skill `linear-card` do Dragia. Cards descrevem resultados observáveis em português brasileiro; não são catálogos de arquivos ou classes. O Linear organiza o trabalho, mas não substitui as obrigações aprovadas do harness.
+Cards descrevem resultados observáveis em português brasileiro; não são catálogos de arquivos ou classes. O Linear organiza o trabalho, mas não substitui as obrigações aprovadas do harness.
 
 ## Autoridade e escopo
 
@@ -17,12 +17,12 @@ Criar cards ou aprovar documentos não autoriza implementar, escrever testes, in
 
 ## Identificação e duplicatas
 
-1. Descubra time e projeto pelo Linear e confira sua relação com o PROBE e este repositório. Resolva IDs pela leitura atual; não reutilize os IDs do Dragia.
+1. Descubra time e projeto pelo Linear e confira sua relação com o PROBE e este repositório. Resolva IDs pela leitura atual; não reutilize IDs de outros projetos.
 2. Se time ou projeto não tiver identificação inequívoca, pergunte antes da criação. Projeto ausente não autoriza criá-lo automaticamente.
 3. Pesquise tarefas existentes no time/projeto, inclusive arquivadas e subtarefas, pelo nome da entrega e seus resultados. Reutilize ou vincule equivalentes; não duplique por diferença de título.
 4. Leia os estados disponíveis. Para trabalho planejado ainda sem autorização de construção, prefira `Backlog`; use outro estado quando solicitado ou justificado pelo fluxo real.
 
-Não presuma que o template Tasks do Dragia se aplica ao PROBE. Preserve o formato editorial abaixo, ajustando-o somente a um template efetivamente identificado ou a instruções do usuário.
+Não presuma que o template de tarefas de outro projeto se aplica ao PROBE. Preserve o formato editorial abaixo, ajustando-o somente a um template efetivamente identificado ou a instruções do usuário.
 
 ## Campos nativos
 
@@ -32,7 +32,7 @@ Não presuma que o template Tasks do Dragia se aplica ao PROBE. Preserve o forma
 | Título | Resultado e finalidade, com slice quando aplicável. |
 | Responsável, datas, estimativa e ciclo | Somente com base explícita; caso contrário, vazios. |
 | Milestone | Somente quando indicada ou inequivocamente ligada à entrega; não escolher a mais recente por padrão. |
-| Prioridade e labels | Somente com base explícita ou convenção verificada do PROBE; não importar Medium ou labels do Dragia. |
+| Prioridade e labels | Somente com base explícita ou convenção verificada do PROBE; não importar prioridade ou labels de outros projetos. |
 | Pai e bloqueios | Relações reais por IDs nativos, coerentes com o texto; sem dependências circulares. |
 
 Ao atualizar um card, preserve metadados não relacionados ao pedido. Não reatribua responsável, projeto ou milestone automaticamente.
