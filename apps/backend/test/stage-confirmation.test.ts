@@ -1,22 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FakeAssistant, defaultSynthesis } from "./support/fake-assistant.ts";
+import type { GeneratedBlock } from "../src/modules/ai/assistant.ts";
+import { FakeAssistant, completed, defaultBlock, defaultSynthesis } from "./support/fake-assistant.ts";
 import { FakeAssessor, ASSESSOR_MODEL, coverageOutcome, verdict } from "./support/fake-assessor.ts";
 import { processApi, statement } from "./support/process-api.ts";
-import { createTestApp, resetDatabase, type TestApp } from "./support/test-app.ts";
+import { createTestApp, resetDatabase, waitFor, type TestApp } from "./support/test-app.ts";
 
 let testApp: TestApp;
+let assistant: FakeAssistant;
 let assessor: FakeAssessor;
 const api = processApi(() => testApp);
 
 beforeEach(async () => {
+  assistant = new FakeAssistant();
   assessor = new FakeAssessor();
-  testApp = await createTestApp({ assessor });
+  testApp = await createTestApp({ assistant, assessor });
   await resetDatabase(testApp.db);
 });
 
 afterEach(async () => {
   await testApp.close();
 });
+
+// Bloco da Etapa R, para o Ponto do prazo.
+const deadlineBlock: GeneratedBlock = {
+  questions: [
+    {
+      wording: "Até quando o deploy precisa ficar mais rápido?",
+      subject: "Prazo",
+      contextRelation: "A diretoria cobrou uma solução.",
+      rationale: null,
+      stagePoints: ["deadline"],
+      reformulates: null,
+      answerType: "free_text",
+      choices: [],
+    },
+  ],
+};
+
+const newBlockAttempt = (id: string, requestId: string) =>
+  api.inject({ method: "POST", url: `/api/processes/${id}/block-requests/${requestId}/attempts` });
 
 const suggestionOf = (key: string) => {
   const { covered, reason } = defaultSynthesis.coverage.find((item) => item.stagePoint === key)!;
@@ -213,9 +235,6 @@ describe("Stage Confirmation", () => {
   });
 
   it("opens Stage R only then: before it, Blocks are of Stage P and R cannot be confirmed", async () => {
-    const assistant = new FakeAssistant();
-    await testApp.close();
-    testApp = await createTestApp({ assistant, assessor });
     const { id } = await api.processWithClosedPoints();
     const stageAssessment = await api.assess(id);
 
@@ -225,24 +244,7 @@ describe("Stage Confirmation", () => {
     expect(assistant.block.attempts.map((attempt) => attempt.input.stage)).toEqual(["P"]);
 
     await api.confirmStage(id, { stageAssessmentId: stageAssessment.id });
-    assistant.block.willRespond({
-      status: "completed",
-      usage: null,
-      result: {
-        questions: [
-          {
-            wording: "Até quando o deploy precisa ficar mais rápido?",
-            subject: "Prazo",
-            contextRelation: "A diretoria cobrou uma solução.",
-            rationale: null,
-            stagePoints: ["deadline"],
-            reformulates: null,
-            answerType: "free_text",
-            choices: [],
-          },
-        ],
-      },
-    });
+    assistant.block.willRespond(completed(deadlineBlock));
     const block = await api.generateBlock(id);
 
     expect(block.stage).toBe("R");
@@ -378,6 +380,103 @@ describe("Stage Confirmation", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().stageConfirmation).toMatchObject({ stageAssessmentId: null, withoutAssessment: true });
+  });
+});
+
+describe("A Block request and the Stage Confirmation", () => {
+  // Processo na Etapa P com uma solicitação de Bloco que não trouxe Bloco e todos os Pontos
+  // declarados inaplicáveis: nenhum aberto.
+  async function processWithFailedRequestAndClosedPoints() {
+    assistant.block.willRespond({ status: "timed_out" });
+    const id = await api.createProcess();
+    await api.confirmStatement(id);
+    await api.requestBlock(id);
+    const [failed] = (await api.settledBlockRequest(id)).blockRequests;
+    for (const key of ["real_problem", "consequence", "urgency"]) {
+      await api.declareInapplicable(id, key, { justification: "Não se aplica a este caso." });
+    }
+    return { id, failed };
+  }
+
+  it("that brought no Block does not hold the Confirmation once no Point is open", async () => {
+    const { id, failed } = await processWithFailedRequestAndClosedPoints();
+
+    const response = await api.confirmStage(id, { stageAssessmentId: null });
+
+    expect(response.statusCode).toBe(201);
+    const process = await api.getProcess(id);
+    expect(process.currentStage).toBe("R");
+    // A solicitação fica na Etapa em que foi pedida, como terminou.
+    expect(process.blockRequests).toMatchObject([{ id: failed.id, stage: "P", status: "timed_out", blockId: null }]);
+  });
+
+  it("that brought no Block stays behind in the confirmed Stage: the next Stage asks for its own Blocks", async () => {
+    const { id, failed } = await processWithFailedRequestAndClosedPoints();
+    await api.confirmStage(id, { stageAssessmentId: null });
+    assistant.block.willRespond(completed(deadlineBlock));
+
+    const block = await api.generateBlock(id);
+
+    expect(block.stage).toBe("R");
+    expect((await api.getProcess(id)).blockRequests).toMatchObject([
+      { id: failed.id, stage: "P", status: "timed_out", blockId: null, attempts: [{ number: 1 }] },
+      { stage: "R", status: "completed", blockId: block.id, attempts: [{ number: 1 }] },
+    ]);
+  });
+
+  it("of a confirmed Stage takes no new attempt", async () => {
+    const { id, failed } = await processWithFailedRequestAndClosedPoints();
+    await api.confirmStage(id, { stageAssessmentId: null });
+
+    const response = await newBlockAttempt(id, failed.id);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "stage_not_current" });
+    expect(assistant.block.attempts).toHaveLength(1);
+    expect((await api.getProcess(id)).blocks).toEqual([]);
+  });
+
+  it("still running holds the Confirmation, so its Block never lands in a confirmed Stage", async () => {
+    assistant.block.willHold();
+    const id = await api.createProcess();
+    await api.confirmStatement(id);
+    await api.requestBlock(id);
+    await waitFor(() => assistant.block.attempts.length === 1);
+    for (const key of ["real_problem", "consequence", "urgency"]) {
+      await api.declareInapplicable(id, key, { justification: "Não se aplica a este caso." });
+    }
+
+    const response = await api.confirmStage(id, { stageAssessmentId: null });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "block_attempt_in_progress" });
+    assistant.block.attempts[0]!.respond(completed(defaultBlock));
+    const process = await api.settledBlockRequest(id);
+    expect(process.currentStage).toBe("P");
+    expect(process.blocks).toMatchObject([{ stage: "P" }]);
+    expect(process.blockRequests).toMatchObject([{ stage: "P", status: "completed", blockId: process.blocks[0].id }]);
+  });
+
+  it("of Stage E that brought no Block does not hold the Confirmation once the plan is written", async () => {
+    const { id } = await api.processInStageE();
+    assistant.block.willRespond({ status: "failed", reason: "cli_unauthenticated", message: "A CLI não está autenticada.", usage: null });
+    await api.requestBlock(id);
+    const failed = (await api.settledBlockRequest(id)).blockRequests.at(-1);
+    expect(failed).toMatchObject({ stage: "E", status: "failed", blockId: null });
+    await api.recordPlan(id);
+    const asked = assistant.block.attempts.length;
+
+    const retry = await newBlockAttempt(id, failed.id);
+    const response = await api.confirmStage(id, { stageAssessmentId: null }, "E");
+
+    expect(retry.statusCode).toBe(409);
+    expect(retry.json()).toEqual({ error: "no_open_stage_points" });
+    expect(assistant.block.attempts).toHaveLength(asked);
+    expect(response.statusCode).toBe(201);
+    const process = await api.getProcess(id);
+    expect(process.readyForFinalReview).toBe(true);
+    // E continua a atual depois de confirmada, e a solicitação continua dela.
+    expect(process.blockRequests.at(-1)).toMatchObject({ id: failed.id, stage: "E", status: "failed" });
   });
 });
 

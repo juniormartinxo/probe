@@ -1,5 +1,6 @@
 import type { Db } from "../../db/database.ts";
 import { stageAssessmentsOf } from "../assessments/stage-assessments.ts";
+import { blockAttemptInProgress } from "./blocks.ts";
 import { choiceBlockingStage, type ChoiceNotReady } from "./chosen-options.ts";
 import { planBlockingStage, type PlanNotReady } from "./execution-plan.ts";
 import { undecidedConflictsBlocking } from "./conflicts.ts";
@@ -35,6 +36,7 @@ export type StageConfirmationError =
   | "blocking_pendencies"
   | "undecided_reassessments"
   | "undecided_conflicts"
+  | "block_attempt_in_progress"
   | "pending_option_suggestions"
   | "undecided_options"
   | "no_viable_option"
@@ -100,6 +102,9 @@ export function stageConfirmations({ db }: { db: Db }): StageConfirmations {
         if ((await undecidedConflictsBlocking(trx, processId, stage)).length > 0) {
           return { ok: false, error: "undecided_conflicts" } as const;
         }
+        // Um Bloco que a IA ainda está gerando é desta Etapa: confirmada antes de ele chegar, ele ficaria
+        // numa Etapa em que ninguém mais confirma a síntese.
+        if (await blockAttemptInProgress(trx, processId)) return { ok: false, error: "block_attempt_in_progress" } as const;
         // Na Etapa O, as Opções: nenhuma sugestão sem resposta, nenhum par sem decisão e alguma viável.
         const options = await optionsBlockingStage(trx, process, stage);
         if (options) return { ok: false, ...options } as const;

@@ -679,6 +679,7 @@ export interface StageConfirmation {
 
 export interface BlockRequest {
   id: string;
+  stage: Stage;
   status: AttemptStatus;
   blockId: string | null;
   attempts: Attempt[];

@@ -38,6 +38,7 @@ const confirmErrorText: Record<string, string> = {
   assessment_required: "Peça a Avaliação antes de confirmar.",
   justification_required: "Diga por que você confirma contra a Avaliação.",
   stage_not_current: "Esta Etapa já não é a atual.",
+  block_attempt_in_progress: "A IA ainda está formulando Perguntas para esta Etapa. Espere o Bloco chegar antes de confirmar.",
   pending_option_suggestions: "Há sugestões de Opção da IA sem resposta sua, ou uma proposta em andamento. Aceite ou descarte cada uma antes de confirmar.",
   undecided_options: "Há Opções cuja viabilidade ainda espera o avaliador ou a sua decisão. Decida antes de confirmar.",
   no_viable_option: "Nenhuma Opção aceita atende às Restrições. Veja os impedimentos nas Opções.",

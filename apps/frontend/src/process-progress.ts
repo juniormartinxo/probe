@@ -24,6 +24,11 @@ export const openConflicts = (process: ProcessDetail) => ({
   pendencies: process.pendencies.filter((pendency) => pendency.reason === "conflict" && pendency.resolvedAt === null),
 });
 
+// A solicitação de Bloco mais recente da Etapa atual. `blockRequests` traz as do Processo inteiro: as de
+// uma Etapa já confirmada ficam com ela.
+export const currentBlockRequest = (process: ProcessDetail) =>
+  process.blockRequests.findLast((request) => request.stage === process.currentStage) ?? null;
+
 // O próximo passo do usuário na Etapa atual, na ordem em que as coisas a seguram: primeiro o que
 // bloqueia, depois o que falta responder e, por fim, a Confirmação. Só orienta; nada é decidido aqui.
 // null quando não há o que fazer agora (a IA está trabalhando).
@@ -59,8 +64,9 @@ export function nextStep(process: ProcessDetail): { label: string; target: strin
   const stillOpen = process.stagePoints.filter((point) => point.status === "open");
   if (stillOpen.some((point) => point.coveredByChoice)) return { label: "Registrar a Escolha", target: anchors.choice };
   if (stillOpen.some((point) => point.coveredByPlan)) return { label: "Escrever o plano", target: anchors.plan };
+  // Enquanto a IA formula um Bloco, a Confirmação da Etapa espera por ele.
+  if (currentBlockRequest(process)?.status === "running") return null;
   if (process.openStagePoints.length === 0) return { label: `Confirmar Etapa ${stage}`, target: anchors.confirmation };
-  if (process.blockRequests.at(-1)?.status === "running") return null;
   return { label: "Gerar Perguntas", target: anchors.request };
 }
 

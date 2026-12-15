@@ -85,8 +85,8 @@ _Code_: `Question`
 _Avoid_: Questão
 
 **Bloco**:
-Conjunto de Perguntas que a IA gera de uma vez para um ou mais Pontos da etapa atual. Fica estável depois de apresentado; Perguntas novas vão para um Bloco novo.
-_Code_: `Block`
+Conjunto de Perguntas que a IA gera de uma vez para um ou mais Pontos da etapa atual. Fica estável depois de apresentado; Perguntas novas vão para um Bloco novo. A Solicitação de um Bloco é da Etapa em que foi pedida: só aceita nova Tentativa enquanto essa Etapa é a atual e tem Ponto aberto, e, confirmada a Etapa, fica como terminou, sem segurar os Blocos da seguinte. A Confirmação da Etapa espera o Bloco que a IA ainda está gerando.
+_Code_: `Block` (a Solicitação: `BlockRequest`)
 _Avoid_: Grupo, seção, página
 
 **Alternativa de resposta**:
