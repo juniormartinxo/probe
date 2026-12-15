@@ -4,11 +4,11 @@
 
 **Do problema mal descrito à decisão registrada, com a IA ajudando e você decidindo.**
 
-Aplicação que conduz uma decisão pelas cinco etapas do framework PROBE (Problema, Restrições, Opções, Balanceamento e Execução).
-A IA formula perguntas, resume respostas e sugere caminhos. Um modelo de julgamento estruturado confere cobertura, conflitos e viabilidade.
-Quem confirma cada passo é sempre o usuário, e o resultado é um relatório congelado e auditável.
+O PROBE ajuda você a tomar decisões de produto, técnicas, de negócio ou pessoais, sem pular etapas.
 
-Feita para decisões técnicas e de produto, também serve para outras, como abrir um negócio, fazer um investimento ou mudar de cidade.
+Você define o problema e passa por Problema, Restrições, Opções, Balanceamento e Execução.
+A IA faz as perguntas e sugere caminhos, e um avaliador aponta o que ficou em aberto ou se contradiz.
+Nada vale sem a sua confirmação. No fim, um relatório congelado registra o que você decidiu, por quê e qual é o primeiro passo.
 
 [![CI](https://github.com/juniormartinxo/probe/actions/workflows/ci.yml/badge.svg)](https://github.com/juniormartinxo/probe/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
@@ -34,6 +34,7 @@ Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve
 
 | Decisão | Uma Restrição | Opções na mesa |
 | --- | --- | --- |
+| **Evoluir um produto** | Caber em um mês | Agenda online, relatórios, melhorar o que já existe |
 | **Escolher uma tecnologia** | Entregar até março | Contratar pronto, construir, adaptar o que já existe |
 | **Abrir um negócio** | Investir no máximo R$ 40 mil | Loja física, venda online, começar por encomenda |
 | **Fazer um investimento** | Poder resgatar em até um ano | Renda fixa, fundo, quitar uma dívida antes |
