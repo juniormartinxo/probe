@@ -3,6 +3,8 @@ import type {
   AssistantOutcome,
   AttemptContext,
   BlockInput,
+  Cli,
+  CliModel,
   GeneratedResolutionQuestion,
   ResolutionQuestionInput,
   GeneratedBlock,
@@ -154,6 +156,9 @@ export class FakeAssistant implements Assistant {
   readonly options = new Script<OptionProposalInput, GeneratedOptions>(() => completed(defaultOptions));
   readonly recommendation = new Script<RecommendationInput, GeneratedRecommendation>((input) => completed(defaultRecommendation(input)));
   readonly connection = new Script<null, string>(() => completed("ok"));
+  // Desfecho da listagem de modelos de cada CLI; sem um, conclui com um modelo só dela.
+  readonly modelListings: Partial<Record<Cli, AssistantOutcome<CliModel[]>>> = {};
+  readonly listedClis: Cli[] = [];
 
   refineProblemStatement(input: { originalDescription: string }, context: AttemptContext) {
     return this.refinement.run(input, context);
@@ -181,5 +186,10 @@ export class FakeAssistant implements Assistant {
 
   testConnection(context: AttemptContext) {
     return this.connection.run(null, context);
+  }
+
+  async listModels(cli: Cli) {
+    this.listedClis.push(cli);
+    return this.modelListings[cli] ?? completed([{ id: `${cli}-1`, name: `Modelo do ${cli}` }]);
   }
 }

@@ -20,6 +20,7 @@ import * as m0017 from "./migrations/0017_finalization.ts";
 import * as m0018 from "./migrations/0018_derivations.ts";
 import * as m0019 from "./migrations/0019_spinoffs.ts";
 import * as m0020 from "./migrations/0020_direct_clis.ts";
+import * as m0021 from "./migrations/0021_model_catalogs.ts";
 
 // Lista explícita, em ordem: o nome é a chave gravada na tabela de controle do Kysely.
 const migrations: Record<string, Migration> = {
@@ -43,6 +44,7 @@ const migrations: Record<string, Migration> = {
   "0018_derivations": m0018,
   "0019_spinoffs": m0019,
   "0020_direct_clis": m0020,
+  "0021_model_catalogs": m0021,
 };
 
 function migrator(db: Db): Migrator {

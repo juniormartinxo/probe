@@ -12,6 +12,12 @@ export type Cli = (typeof clis)[number];
 
 export const isCli = (value: unknown): value is Cli => clis.some((cli) => cli === value);
 
+// Modelo que a CLI oferece à conta autenticada: o nome que ela aceita e o de exibição.
+export interface CliModel {
+  id: string;
+  name: string;
+}
+
 // Consumo como a CLI informou; o que ela não informou fica null, nunca zero.
 export interface Usage {
   inputTokens: number | null;
@@ -274,4 +280,6 @@ export interface Assistant {
   recommendOption(input: RecommendationInput, context: AttemptContext): Promise<AssistantOutcome<GeneratedRecommendation>>;
   // Pedido mínimo à CLI, só para saber se a cadeia até ela funciona; o resultado é a resposta crua.
   testConnection(context: AttemptContext): Promise<AssistantOutcome<string>>;
+  // Os modelos que a CLI oferece; não gera nada, então não tem consumo.
+  listModels(cli: Cli, signal: AbortSignal): Promise<AssistantOutcome<CliModel[]>>;
 }

@@ -7,6 +7,7 @@ import {
   numberOrNull,
   usageOrNull,
   type CliExit,
+  type CliModel,
   type GenerationOutcome,
   type Provider,
   type Usage,
@@ -43,6 +44,11 @@ function outcome(exit: CliExit): GenerationOutcome {
   return { status: "completed", output: result.response, usage };
 }
 
+// Um modelo por linha: o id e o nome de exibição, separados por tabulação.
+function readModels(stdout: string): CliModel[] {
+  return [...stdout.matchAll(/^(\S+)\t(.+)$/gm)].map(([, id, name]) => ({ id: id!, name: name!.trim() }));
+}
+
 // Gemini pelo agy (Antigravity): modo de impressão, sem comandos de barra e com o terminal
 // restrito. O agy não lê um prompt de texto do stdin; o prompt vai pelo stdin como a mensagem do
 // usuário em stream-json, que pede a saída também em stream-json. `-p=` liga o modo de impressão sem
@@ -61,5 +67,6 @@ export const agy: Provider = {
   ],
   delivery: { via: "stdin", content: (prompt) => `${JSON.stringify({ event: "user", message: { content: prompt } })}\n` },
   apiKeyVariables: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+  modelListing: { args: ["models"], input: "", read: readModels },
   outcome,
 };

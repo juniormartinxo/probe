@@ -23,6 +23,7 @@ import { processRoutes } from "./modules/process/routes.ts";
 import { stageConfirmations } from "./modules/process/stage-confirmations.ts";
 import { stagePointCoverage } from "./modules/process/stage-point-coverage.ts";
 import { syntheses } from "./modules/process/syntheses.ts";
+import { modelCatalogs } from "./modules/settings/model-catalogs.ts";
 import { settingsRoutes } from "./modules/settings/routes.ts";
 import { settings as settingsModule } from "./modules/settings/settings.ts";
 
@@ -97,7 +98,7 @@ export function buildApp({ db, assistant, assessor, defaultAiModel }: AppDepende
           spinoffs: spinoffs({ db }),
         }),
       );
-      await api.register(settingsRoutes({ settings }));
+      await api.register(settingsRoutes({ settings, modelCatalogs: modelCatalogs({ db, assistant }) }));
     },
     { prefix: "/api" },
   );

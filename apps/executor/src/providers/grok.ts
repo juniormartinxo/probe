@@ -7,6 +7,7 @@ import {
   parseJson,
   usageOrNull,
   type CliExit,
+  type CliModel,
   type GenerationOutcome,
   type Provider,
   type Usage,
@@ -38,6 +39,11 @@ function outcome(exit: CliExit): GenerationOutcome {
   return { status: "completed", output: result.text, usage };
 }
 
+// Texto para pessoas: um modelo por linha, depois de "*" (o padrão) ou "-". Só há o id.
+function readModels(stdout: string): CliModel[] {
+  return [...stdout.matchAll(/^\s*[*-]\s+(\S+)/gm)].map(([, id]) => ({ id: id!, name: id! }));
+}
+
 // Grok: modo headless com saída JSON (traz o consumo), sem ferramentas embutidas, sem subagentes e
 // sem busca na web. O grok não lê o prompt do stdin: ele vai num arquivo, fora do diretório em que
 // a CLI roda.
@@ -58,5 +64,6 @@ export const grok: Provider = {
   ],
   delivery: { via: "file" },
   apiKeyVariables: ["XAI_API_KEY", "GROK_CODE_XAI_API_KEY"],
+  modelListing: { args: ["models"], input: "", read: readModels },
   outcome,
 };

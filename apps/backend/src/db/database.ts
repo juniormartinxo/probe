@@ -1,7 +1,7 @@
 import { CamelCasePlugin, Kysely, PostgresDialect, type ColumnType, type Generated } from "kysely";
 import pg from "pg";
 import type { AttemptStatus, Operation } from "../modules/ai/ai-requests.ts";
-import type { AnswerType, Cli, FailureReason } from "../modules/ai/assistant.ts";
+import type { AnswerType, Cli, CliModel, FailureReason } from "../modules/ai/assistant.ts";
 import type { AssessmentChoice, AssessorFailureReason } from "../modules/assessments/assessor.ts";
 import type { AssessmentType } from "../modules/assessments/stage-assessments.ts";
 import type { OptionOrigin } from "../modules/process/options.ts";
@@ -447,6 +447,13 @@ export interface SettingsTable {
   updatedAt: Generated<Date>;
 }
 
+// Modelos que a CLI informou na última sincronização que deu certo.
+export interface ModelCatalogTable {
+  cli: Cli;
+  models: ColumnType<CliModel[], string, string>;
+  syncedAt: ColumnType<Date, Date, Date>;
+}
+
 // Finalização: o conjunto confirmado e o relatório congelados, com a impressão digital da Revisão final.
 export interface FinalizationTable {
   processId: string;
@@ -518,6 +525,7 @@ export interface Database {
   planAssessments: PlanAssessmentTable;
   planDecisions: PlanDecisionTable;
   finalizations: FinalizationTable;
+  modelCatalogs: ModelCatalogTable;
   derivations: DerivationTable;
   derivationCopies: DerivationCopyTable;
   settings: SettingsTable;

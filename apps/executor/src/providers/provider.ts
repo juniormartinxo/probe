@@ -25,6 +25,16 @@ export type GenerationOutcome =
   | { status: "timed_out"; timeoutMs: number }
   | { status: "canceled" };
 
+// Modelo que a CLI oferece à conta autenticada: o nome que ela aceita em --model e o de exibição.
+export interface CliModel {
+  id: string;
+  name: string;
+}
+
+export type ModelListing =
+  | { status: "completed"; models: CliModel[] }
+  | Exclude<GenerationOutcome, { status: "completed" }>;
+
 // Como a CLI terminou, com tudo o que escreveu.
 export interface CliExit {
   exitCode: number | null;
@@ -43,6 +53,12 @@ export interface Provider {
   delivery: PromptDelivery;
   // Variáveis de ambiente com que a CLI usaria uma chave de API no lugar da conta autenticada.
   apiKeyVariables: string[];
+  // Como a CLI informa os modelos, sem gerar nada: nenhuma dessas chamadas é paga.
+  modelListing: {
+    args: string[];
+    input: string;
+    read(stdout: string): CliModel[];
+  };
   // Só uma saída que o provedor reconhece como resposta concluída vira conclusão.
   outcome(exit: CliExit): GenerationOutcome;
 }

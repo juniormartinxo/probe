@@ -36,7 +36,7 @@ export async function createTestApp(options: { assistant?: Assistant; assessor?:
 }
 
 export async function resetDatabase(db: Db): Promise<void> {
-  await sql`truncate table processes, settings cascade`.execute(db);
+  await sql`truncate table processes, settings, model_catalogs cascade`.execute(db);
 }
 
 export async function waitFor(condition: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {

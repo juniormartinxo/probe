@@ -72,6 +72,11 @@ Programa de linha de comando de um provedor de IA que o executor chama, com a co
 _Code_: `Cli` (`claude`, `codex`, `grok`, `agy`)
 _Avoid_: LLM, agente
 
+**Catálogo de modelos**:
+Modelos que uma CLI informou oferecer à conta autenticada, na última sincronização que deu certo. Só muda quando o usuário sincroniza, o que não gera nada nem troca o modelo já escolhido; se a CLI falhar, vale o anterior.
+_Code_: `ModelCatalog`
+_Avoid_: Lista de LLMs, cache de modelos
+
 ## Perguntas e respostas
 
 **Pergunta**:

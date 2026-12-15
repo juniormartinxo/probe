@@ -94,7 +94,7 @@ As decisões que moldaram o sistema estão registradas em [11 ADRs](docs/adr/), 
 - **Um limite de confiança decide quem decide** ([ADR 0003](docs/adr/0003-limite-de-confianca-na-avaliacao-de-impacto.md)). Com confiança de pelo menos 0,7, o julgamento do Jev age sozinho; abaixo disso, ou com "informação insuficiente", o usuário vê a avaliação bruta e decide. O mesmo limite vale para impacto, conflito, viabilidade e compatibilidade do plano.
 - **A Finalização congela o que o usuário viu** ([ADR 0009](docs/adr/0009-finalizacao-congela-o-relatorio-revisado.md)). A Revisão final traz uma impressão digital (SHA-256) do relatório; a Finalização é recusada se algo mudou desde então. Depois dela, um gatilho no banco impede alterar o registro.
 - **Reconsiderar copia o registro inteiro, guiado pelo esquema** ([ADR 0010](docs/adr/0010-reconsideracao-copia-o-registro-inteiro-da-origem.md)). As chaves estrangeiras dizem o que remapear e em que ordem gravar, inclusive em ciclos entre tabelas. Uma tabela nova não classificada faz a cópia falhar em vez de sair pela metade.
-- **Nada da IA vira fato sem o usuário.** Sugestões ficam marcadas até serem aceitas, respostas são provisórias até a síntese do Bloco ser confirmada, e cada chamada à IA guarda CLI, modelo, perfil e consumo.
+- **Nada da IA vira fato sem o usuário.** Sugestões ficam marcadas até serem aceitas, respostas são provisórias até a síntese do Bloco ser confirmada, e cada chamada à IA guarda CLI, modelo e consumo.
 
 ## Arquitetura
 
@@ -108,7 +108,7 @@ flowchart LR
     Executor --> CLIs["claude · codex · grok · agy"]
 ```
 
-- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 20 migrations. A IA e o Jev entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
+- **Backend** (`apps/backend`): monólito modular em Fastify, com módulos de Processo, IA, avaliações, configurações e relatórios. Kysely sobre PostgreSQL, 21 migrations. A IA e o Jev entram por portas (`Assistant`, `Assessor`) que os testes substituem por versões falsas.
 - **Executor** (`apps/executor`): adaptador que chama as CLIs de IA da máquina do usuário, com as contas e assinaturas que ele já tem, sem chave de API: as que estiverem no ambiente não chegam às CLIs. Aceita só operações de geração predefinidas, exige uma credencial técnica, não interpola nada em shell, roda cada chamada num diretório vazio e desliga as ferramentas, os MCPs e as personalizações das CLIs.
 - **Frontend** (`apps/frontend`): React 19, Tailwind 4 e componentes no estilo shadcn/ui. Fala só com `/api` no próprio Vite, então funciona em qualquer porta que ele encontrar.
 - **Relatórios**: tela, Markdown e PDF saem do mesmo conteúdo estruturado e congelado, sem nova chamada à IA.
@@ -125,7 +125,7 @@ cp .env.example .env.local
 make dev
 ```
 
-`make dev` sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). Na página de configuração, escolha a CLI e o modelo e teste a conexão. Sem a chave do Jev, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
+`make dev` sobe PostgreSQL e backend no Docker, aplica as migrations e inicia o executor e o frontend, que abre em `localhost:5173` (ou na próxima porta livre). Na página de configuração, clique em "Sincronizar modelos", escolha a CLI e o modelo e teste a conexão. Sem a chave do Jev, as avaliações falham com a explicação e as etapas podem ser confirmadas sem elas.
 
 `make help` lista os demais comandos.
 
@@ -135,7 +135,7 @@ make dev
 make test
 ```
 
-São 569 testes: 512 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 57 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e o Jev são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
+São 598 testes: 523 no backend, que rodam contra um PostgreSQL de verdade (banco `probe_test`, criado e migrado automaticamente), e 75 no executor, com CLIs falsas. Os testes do backend percorrem o fluxo pela API HTTP, como o frontend faz: criar o Processo, responder, sintetizar, confirmar etapas, abrir e resolver Pendências, finalizar, exportar e derivar. A IA e o Jev são substituídos por implementações falsas com roteiro, para cobrir também falhas, incertezas e discordâncias. O [CI](.github/workflows/ci.yml) roda tipos, build e a suíte completa a cada push e pull request.
 
 ## Como foi construído
 
