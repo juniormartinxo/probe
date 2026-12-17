@@ -30,7 +30,7 @@ Nada vale sem a sua confirmação. No fim, um relatório congelado registra o qu
 
 ## Por que existe
 
-Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado na aula *RFC Rápido: Tomando Decisões em Startups* da [Tech Leads Club](https://app.techleads.club/r/i6CipBUu?utm_source=copy&utm_medium=referral&utm_content=infica-o-comunidade), organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
+Decisões técnicas e de produto costumam sair de uma conversa: alguém descreve o sintoma, a primeira solução razoável vira o plano e ninguém registra as restrições, as alternativas descartadas nem como saber se deu certo. O framework PROBE, apresentado por William Calderipe na aula *RFC Rápido: Tomando Decisões em Startups* da [Tech Leads Club](https://app.techleads.club/r/i6CipBUu?utm_source=copy&utm_medium=referral&utm_content=infica-o-comunidade), organiza esse raciocínio em cinco etapas. A aula fala de startups, mas as etapas servem para qualquer decisão que tenha um problema, limites e mais de um caminho:
 
 | Decisão | Uma Restrição | Opções na mesa |
 | --- | --- | --- |

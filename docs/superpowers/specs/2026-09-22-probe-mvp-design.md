@@ -12,7 +12,7 @@ Transformar o framework PROBE em uma aplicação de apoio à tomada de decisão,
 
 O usuário decide. A aplicação controla o cumprimento do framework. Jev avalia questões estruturadas; LLMs de fronteira ajudam a esclarecer, formular e comparar; um modelo local traduz quando necessário.
 
-As instruções e decisões da conversa são a referência de escopo. O PDF `Aula; RFC Rápido - Tomando Decisões em Startups.pdf` é a referência do método. Seus exemplos ilustram o framework e não se tornam requisitos de integrações ou comandos da aplicação.
+As instruções e decisões da conversa são a referência de escopo. O PDF `Aula; RFC Rápido - Tomando Decisões em Startups.pdf`, da aula de William Calderipe na Tech Leads Club, é a referência do método. Seus exemplos ilustram o framework e não se tornam requisitos de integrações ou comandos da aplicação.
 
 Neste documento:
 
@@ -331,7 +331,7 @@ O próximo artefato após a revisão desta consolidação será o plano da prime
 ## 14. Referências e evidências consultadas
 
 - Conversa de definição do MVP, em 22/09/2026: fonte das decisões e revisões de escopo.
-- Material de aula sobre RFC rápido e tomada de decisões: perguntas e etapas do PROBE, lido durante o brainstorming.
+- Material de aula de William Calderipe sobre RFC rápido e tomada de decisões: perguntas e etapas do PROBE, lido durante o brainstorming.
 - [Jev — introdução](https://docs.typesafe.ai/introduction), [API](https://docs.typesafe.ai/api), [estado](https://docs.typesafe.ai/concepts/state), [primitivas](https://docs.typesafe.ai/primitives), [estrutura](https://docs.typesafe.ai/primitives/advanced), [confiança](https://docs.typesafe.ai/confidence), [SDK JavaScript](https://docs.typesafe.ai/sdk/javascript) e [agent skill](https://docs.typesafe.ai/agent-skill).
 - [shadcn — instalação](https://ui.shadcn.com/docs/installation) e [Questionnaire](https://ui.shadcn.com/docs/components/base/questionnaire).
 - [Vite — opções do servidor](https://vite.dev/config/server-options) e [Fastify](https://fastify.dev/).
